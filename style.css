@@ -1,0 +1,58 @@
+:root{color-scheme:dark;--plum:#2b1735;--plum2:#432650;--chalk:#fff8ea;--red:#ff4d4d;--turf:#4fae4a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--plum);color:var(--chalk);font:22px/1.15 "Jersey 10","Courier New",monospace;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv{position:fixed;left:0;top:0;image-rendering:pixelated;touch-action:none}
+button{font:inherit;color:var(--chalk);background:var(--plum2);border:0;padding:8px 16px;min-height:44px;cursor:pointer;box-shadow:inset 0 -4px #0005}
+button:hover{background:#58346a}
+button:active{box-shadow:inset 0 4px #0005}
+button:focus-visible{outline:4px solid var(--chalk);outline-offset:2px}
+.go{background:var(--red);font-size:32px;padding:8px 28px;color:#2b0a12}
+.go:hover{background:#ff7065}
+
+#score{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:var(--plum);height:44px;font-size:28px;white-space:nowrap}
+#score i{width:12px;height:44px}
+#score b{font-weight:400;padding:0 10px}
+#score strong{font-weight:400;background:var(--chalk);color:var(--plum);min-width:36px;height:44px;line-height:44px;text-align:center;font-size:36px}
+#score span{min-width:72px;text-align:center;font-size:26px}
+#tools{position:fixed;right:10px;top:10px;display:flex;gap:6px}
+#hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);margin:0;background:var(--plum);padding:8px 14px;white-space:nowrap;transition:opacity .4s}
+#hint:empty{opacity:0}
+#big{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:clamp(72px,19vw,200px);line-height:.85;pointer-events:none;text-shadow:0 .05em var(--plum),.04em 0 var(--plum),-.04em 0 var(--plum),0 -.04em var(--plum)}
+#big small{display:block;font-size:.26em;line-height:1.2}
+#big.pop{animation:pop .28s steps(5)}
+@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.15)}100%{transform:none}}
+
+#touch button{position:fixed;width:88px;height:88px;border-radius:50%;touch-action:none;opacity:.88;padding:0;font-size:24px}
+#tShoot{right:20px;bottom:76px;background:var(--red);color:#2b0a12}
+#tPass{right:116px;bottom:24px}
+#stick{position:fixed;width:112px;height:112px;border-radius:50%;background:#2b173566;border:4px solid #fff8ea88;left:24px;bottom:28px;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--chalk)}
+
+#menu{position:fixed;inset:0;overflow-y:auto;display:grid;align-items:center;justify-items:center;padding:16px;background:#2b173566}
+#menu section{width:min(720px,100%);background:var(--plum);padding:clamp(16px,3vw,28px);box-shadow:0 0 0 4px var(--chalk),0 0 0 10px var(--plum)}
+h1,h2{margin:0;font-weight:400;line-height:.9;font-size:clamp(52px,11vw,92px)}
+h2{font-size:clamp(44px,8vw,68px)}
+.lead{margin:8px 0 14px;font-size:24px}
+#teams{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+#teams button{padding:6px 0 4px;background:var(--turf);color:#0d2b12;box-shadow:none;font-size:20px;display:grid;justify-items:center}
+#teams canvas{width:54px;height:66px;max-width:100%;image-rendering:pixelated}
+#teams [aria-checked=true]{background:var(--chalk);color:var(--plum)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:14px}
+#levels{display:flex}
+#levels [aria-checked=true]{background:var(--chalk);color:var(--plum)}
+#keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin-top:16px}
+#keys p,#keysTouch,.tip{margin:0}
+.tip{margin-top:10px;color:#d9c3e4}
+#keysTouch{display:none;margin-top:14px}
+.hasTouch #keys{display:none}.hasTouch #keysTouch{display:block}
+kbd{font:inherit;background:var(--chalk);color:var(--plum);padding:0 7px}
+#pp{font-size:26px;margin:10px 0}
+#pc{width:min(384px,100%);image-rendering:pixelated;background:var(--turf);display:block}
+#cup{list-style:none;margin:14px 0 0;padding:0}
+#cup li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:3px solid var(--plum2)}
+@media(max-width:600px){#teams{grid-template-columns:repeat(4,minmax(0,1fr))}#keys{grid-template-columns:1fr}#tools{top:62px}#hint{display:none}}
+@media(max-height:520px){#menu{align-items:start}h1{font-size:48px}#teams canvas{width:36px;height:44px}.tip{display:none}}
+@media(prefers-reduced-motion:reduce){#big.pop{animation:none}}
+.hasTouch #hint{display:none}
