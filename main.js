@@ -24,7 +24,7 @@ function ease(k, v, to, time, dt) { // critically damped spring
 }
 function camStep(dt) {
   if (dt <= 0) return;
-  const b = G.ball, party = G.state === 'goal' && G.st < 2.3, fx = party ? G.scorer.x : b.x, fy = party ? G.scorer.y : b.y;
+  const b = G.ball, fx = b.x, fy = b.y;
   const zx = Math.min(34, VW * .07), zy = Math.min(44, VH * .15);
   cam.ax = clamp(cam.ax, fx - zx, fx + zx); cam.ay = clamp(cam.ay, fy - zy, fy + zy);
   cam.lead += ((G.owner ? G.owner.t.dir * Math.min(30, VW * .06) : cam.lead) - cam.lead) * (1 - Math.exp(-1.1 * dt));
@@ -42,7 +42,7 @@ const on = k => MAP[k].some(c => keys.has(c));
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) toggleMute(); if (e.code === 'KeyV' && !e.repeat) toggleView();
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && mode !== 'home') { pauseGame(mode === 'play'); return; }
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && (mode === 'play' || mode === 'pause')) { pauseGame(mode === 'play'); return; }
   if (mode !== 'play' || !used.has(e.code)) return;
   e.preventDefault(); if (!e.repeat) keys.add(e.code); initSound();
 });
@@ -162,10 +162,10 @@ let M = null; // the match on screen: { a, b, title, small, club }
 function begin(m, s0, s1, sq0, sq1) {
   M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
   [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = TB[t].a; $('n' + i).textContent = TB[t].tag; });
-  setMode('play'); camReset(); big(m.title, m.small || TB[m.a].name + ' v ' + TB[m.b].name, m.small ? 1.9 : 1.3); hud();
+  endReplay(); calls = []; hold = 0; wipe(); setMode('play'); camReset(); big(m.title, m.small || TB[m.a].name + ' v ' + TB[m.b].name, m.small ? 1.9 : 1.3); hud();
 }
 function newCup() { const l = TB.map((_, i) => i).filter(i => !clash(pick, i)).sort(() => Math.random() - .5); run = { team: pick, level, round: 0, opp: l.slice(0, 3), res: [] }; store.set('pf-cup', run); }
-function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('menu').classList.toggle('full', m === 'club'); $('hud').hidden = m === 'home' || m === 'club'; $('club').hidden = m !== 'club'; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play' || m === 'club'; $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
+function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('menu').classList.toggle('full', m === 'club'); $('hud').hidden = m === 'home' || m === 'club' || m === 'save'; $('club').hidden = m !== 'club'; $('save').hidden = true; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play' || m === 'club'; $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
 function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('pt').textContent = title; $('pp').textContent = text; $('p1').textContent = b1; $('p1').onclick = () => { SFX.ui(); f1(); }; $('p2').textContent = b2; $('p2').onclick = () => { SFX.ui(); f2(); };
   rows ??= run.opp.map((o, i) => [ROUNDS[i] + ': ' + TB[o].name, run.res[i] ? run.res[i].join(' - ') : i === run.round ? 'Up next' : '']);
@@ -173,11 +173,42 @@ function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('cup').classList.toggle('many', rows.length > 5);
   const x = $('pc').getContext('2d'); x.clearRect(0, 0, 96, 40); G.t[0].p.forEach((p, i) => x.drawImage(sprite(p.look, 'd', happy ? 'cheer' : 'idle'), 3 + i * 18, 14)); bigT = .01; $('opts').hidden = mode !== 'pause'; $('menu').scrollTop = 0;
 }
-const goHome = () => { startDemo(); setMode('home'); home(); };
+const goHome = () => { endReplay(); calls = []; startDemo(); setMode('home'); home(); };
 function pauseGame(p) {
   if (p && G.state === 'end') return;
-  if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', () => setMode('play'), M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') setMode('play');
+  if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', resume, M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') resume();
 }
+function resume() { setMode('play'); if (G.state === 'play') { hold = .7; big('Ready', '', .65); } }
+
+/* ---- replay: golden goals only, so play is never held up ---- */
+let hold = 0, tape = [], tail = 0, rp = null, odd = 0;
+const KEEP = ['x', 'y', 'vx', 'vy', 'fx', 'fy', 'act', 'step'];
+function film() { // 60 pictures a second, just under two seconds
+  if (G.demo || (odd ^= 1)) return;
+  if (G.state === 'goal') { if (!tail) return; tail--; } else if (G.state !== 'play') { tape.length = 0; return; }
+  const b = G.ball; tape.push({ p: G.all.map(p => KEEP.map(k => p[k])), b: [b.x, b.y, b.z, b.vx, b.vy, b.roll], r: G.rocket, o: G.owner }); if (tape.length > 115) tape.shift();
+}
+function playReplay(dt, now) {
+  if (!rp.i) { $('replay').hidden = false; $('hud').hidden = true; }
+  rp.i += dt * 32; const f = rp.tape[Math.min(rp.i | 0, rp.tape.length - 1)];
+  if (rp.i >= rp.tape.length + 8 || inp.passHit || inp.shootHit) { endReplay(); G.st = .01; return false; }
+  const b = G.ball, was = { p: G.all.map(p => KEEP.map(k => p[k])), b: [b.x, b.y, b.z, b.vx, b.vy, b.roll], g: [G.state, G.ctrl, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] };
+  const put = (p, v) => { G.all.forEach((q, i) => { KEEP.forEach((k, j) => q[k] = p[i][j]); q.ox = q.x; q.oy = q.y; }); [b.x, b.y, b.z, b.vx, b.vy, b.roll] = v; b.ox = b.x; b.oy = b.y; };
+  put(f.p, f.b); Object.assign(G, { state: 'play', ctrl: null, owner: f.o, rocket: f.r, trail: rp.trail, fx: [], stop: 0, shake: 0 });
+  camStep(dt); draw(now);
+  put(was.p, was.b); [G.state, G.ctrl, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] = was.g;
+  return true;
+}
+function endReplay() { rp = null; tape = []; if (G) G.wait = false; $('replay').hidden = true; if (mode === 'play') $('hud').hidden = false; }
+
+/* ---- call-outs over the action ---- */
+let calls = [];
+const call = (t, c = '#fff8ea') => calls.push({ t, c, x: G.ball.x, y: G.ball.y - 26, l: .9 });
+function drawCalls(dt) {
+  calls = calls.filter(k => (k.l -= dt) > 0);
+  for (const k of calls) { const w = k.t.length * 4, x = snap(clamp(k.x - w / 2, L, R - w)), y = snap(Math.max(T + 4, k.y - (still ? 0 : (.9 - k.l) * 12))); cx.fillStyle = INK; cx.fillRect(x - 3, y - 3, w + 5, 11); cx.fillStyle = k.c; cx.fillRect(x - 2, y - 2, w + 3, 9); tiny(cx, k.t, x, y, INK); }
+}
+function wipe() { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
 function finish() {
   const [a, b] = G.t.map(t => t.score), won = a > b, stat = `Shots ${G.rec.shots.join(' - ')}. Saves ${G.rec.saves.join(' - ')}.`; setMode('over');
   if (M.club) clubResult();
@@ -192,17 +223,21 @@ function events() {
   for (const [n, a, own] of G.ev) {
     if (n === 'done') { if (G.demo) startDemo(); else finish(); return; }
     if (G.demo) continue;
-    if (n === 'goal') { SFX.goal(a === 0); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1.7); hud(); }
+    if (n === 'goal') { SFX.goal(a === 0); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1); hud(); if (!a && !still && G.golden) { G.wait = true; tail = 14; } }
     else if (n === 'golden') { big('Golden goal', 'Next one wins', 1.6); SFX.whistle(2); }
     else if (n === 'end') { big('Full time', '', 1.4); SFX.whistle(3); }
-    else if (n === 'rocket') { SFX.rocket(); }
+    else if (n === 'rocket') { SFX.rocket(); if (G.last.t.human) call('SCREAMER!', '#ffd02e'); }
+    else if (n === 'save') { SFX.save(); SFX.ooh(); call('SAVED!', '#8ff0ff'); }
+    else if (n === 'post') { SFX.post(); SFX.ooh(); call('OFF THE POST!'); }
+    else if (n === 'tackle') { SFX.tackle(); if (G.rocket) call('OOF!'); else if (G.last.t.human) call('WON IT!', '#b6f08f'); }
     else if (n === 'switch') SFX.trap(); else if (SFX[n]) SFX[n](a);
   }
   G.ev.length = 0;
 }
 let hc = '', hs = '';
 function hud() {
-  const s = Math.ceil(G.clock), c = G.golden ? 'Golden' : (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); if (c !== hc) $('clock').textContent = hc = c;
+  const s = Math.ceil(G.clock), c = G.golden ? 'Golden' : (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); if (c !== hc) { $('clock').textContent = hc = c; const hot = mode === 'play' && G.state === 'play' && !G.golden && s <= 10; $('clock').classList.toggle('hot', hot); if (hot && s) SFX.tick(); }
+  aimLabel();
   const q = G.t[0].score + ',' + G.t[1].score; if (q !== hs) { hs = q; $('s0').textContent = G.t[0].score; $('s1').textContent = G.t[1].score; }
   const mine = G.owner && G.owner.t.human || G.target && G.target.t.human; const a = mine ? 'Pass' : 'Switch', b = mine ? 'Shoot' : 'Tackle';
   if ($('tPass').textContent !== a) { $('tPass').textContent = a; $('tShoot').textContent = b; }
@@ -210,16 +245,19 @@ function hud() {
 }
 const STEP = 1 / 120;
 function frame(ms) {
-  requestAnimationFrame(frame); const now = ms / 1000, dt = Math.min(.05, now - prev || 0); prev = now;
+  requestAnimationFrame(frame); const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - prev || 0)); prev = now;
   if (mode === 'play' || mode === 'home') {
-    if (mode === 'play') readInput(); acc += dt;
-    while (acc >= STEP) { acc -= STEP; for (const p of G.all) { p.ox = p.x; p.oy = p.y; } G.ball.ox = G.ball.x; G.ball.oy = G.ball.y; tick(STEP, inp); inp.passHit = inp.shootHit = false; if (G.ev.length) { const g = G; events(); if (g !== G || (mode !== 'play' && mode !== 'home')) { acc = 0; break; } } }
+    if (mode === 'play') readInput();
+    if (G.wait && !rp && G.state === 'goal' && G.st < .2) { if (tape.length > 40) { rp = { tape, i: 0, trail: [] }; $('big').textContent = ''; bigT = 0; } else G.wait = false; }
+    if (rp) { const going = playReplay(dt, now); inp.passHit = inp.shootHit = false; if (going) return; }
+    if (hold > 0) { hold -= dt; inp.passHit = inp.shootHit = false; } else acc += dt;
+    while (acc >= STEP) { acc -= STEP; for (const p of G.all) { p.ox = p.x; p.oy = p.y; } G.ball.ox = G.ball.x; G.ball.oy = G.ball.y; tick(STEP, inp); film(); inp.passHit = inp.shootHit = false; if (G.ev.length) { const g = G; events(); if (g !== G || (mode !== 'play' && mode !== 'home')) { acc = 0; break; } } }
     if (mode === 'play') hud();
     camStep(dt);
   }
   crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0);
   if (bigT > 0 && (bigT -= dt) <= 0) $('big').textContent = '';
-  if (mode === 'club') drawScene(now, dt); else draw(now);
+  if (mode === 'club') drawScene(now, dt); else { draw(now); drawCalls(mode === 'play' ? dt : 0); }
 }
 
 /* ---- menu ---- */
@@ -229,7 +267,7 @@ function radio(box, items, get, set) {
   box.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = (get() + d + items.length) % items.length; box.children[n].click(); box.children[n].focus(); });
   paintSel();
 }
-let clubLabel = () => {}; // club.js fills this in
+let clubLabel = () => {}, aimLabel = () => {}; // club.js fills these in
 function home() { const go = run && run.team === pick && run.level === level && run.round; $('play').textContent = go ? 'Play ' + ROUNDS[run.round].toLowerCase() : 'Quick cup'; clubLabel(); }
 radio($('teams'), TB.map((t, i) => { const c = mk(SW, SH); c.getContext('2d').drawImage(paint({ kit: t, skin: SKIN[i % 5], hair: HAIR[i % 6], style: i % 4 }, 'd', 'idle'), 0, 0); return { name: t.name, el: c }; }), () => pick, i => { pick = i; store.set('pf-team', i); startDemo(); home(); });
 radio($('levels'), LEVELS.map(name => ({ name })), () => level, i => { level = i; store.set('pf-level', i); home(); });

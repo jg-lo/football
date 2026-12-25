@@ -13,19 +13,20 @@ const FAC = {
   scout: { name: 'Scout tower', base: 70, does: l => l ? `Finds players about ${l * 6} points better` : 'Finds local hopefuls' },
 };
 const FMAX = 5;
+// p is the short live version shown during a match; no() says when it can no longer be met
 const GOALS = [
-  { t: 'Win by two or more', ok: r => r.a - r.b >= 2 }, { t: 'Let nothing in', ok: r => !r.b }, { t: 'Score a screamer', ok: r => r.rockets > 0 },
-  { t: 'Win the ball with two slide tackles', ok: r => r.slides > 1 }, { t: 'Score in the first 30 seconds', ok: r => r.first >= MATCH - 30 }, { t: 'Score four goals', ok: r => r.a > 3 }, { t: 'Complete ten passes', ok: r => r.passes > 9 },
+  { t: 'Win by two or more', ok: r => r.a - r.b >= 2, p: () => 'Lead by two' }, { t: 'Let nothing in', ok: r => !r.b, no: r => r.b, p: () => 'Clean sheet' }, { t: 'Score a screamer', ok: r => r.rockets > 0, p: () => 'Score a screamer' },
+  { t: 'Win the ball with two slide tackles', ok: r => r.slides > 1, p: r => `Slide tackles ${Math.min(2, r.slides)}/2` }, { t: 'Score in the first 30 seconds', ok: r => r.first >= MATCH - 30, no: r => G.clock < MATCH - 30, p: () => 'Score before 1:00' }, { t: 'Score four goals', ok: r => r.a > 3, p: r => `Goals ${Math.min(4, r.a)}/4` }, { t: 'Complete ten passes', ok: r => r.passes > 9, p: r => `Passes ${Math.min(10, r.passes)}/10` },
 ];
+// Extras come one at a time. Each shows up at your ground and brings in 15% more new fans.
+const EXTRAS = [['Flower beds', 500], ['Bunting', 1500], ['Fountain', 5000], ['Gold statue', 15000], ['Firework show', 40000]];
 const NEWS = [
   ['The local paper ran a photo of your boots.', 'fans', 12], ['A bakery left a crate of rolls and a cheque.', 'coins', 40], ['Your mascot went viral for falling over.', 'fans', 25],
   ['Someone found coins behind the changing room.', 'coins', 25], ['A school trip filled the touchline.', 'fans', 18], ['The raffle did very well this week.', 'coins', 55],
 ];
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), any = l => l[Math.random() * l.length | 0];
 
-let club = store.get('pf-club', null), sel = 1, tab = 'league', signing = null;
-if (club && !(club.squad && club.squad.length === 5 && club.fac)) club = null;
-const saveClub = () => store.set('pf-club', club);
+let club = null, sel = 1, tab = 'league', signing = null;
 const divName = d => DIVS[d] || 'Legends ' + (d - DIVS.length + 1);
 const clubLook = p => makeLook(p.gk ? GK[0] : TEAMS[club.team], p.skin, p.hair, p.style);
 const rate = p => { const s = statsOf(p); return Math.round(s.reduce((a, k) => a + p.st[k], 0) / s.length); };
@@ -99,7 +100,7 @@ function clubResult() {
   add(cup || home ? 'Gate money' : 'Share of the gate', club.fans * (won ? .55 : .4) * (1 + club.fac.stand * .25) * (cup || home ? 1.15 : .85)); if (club.fac.shop) add('Pies', club.fans * club.fac.shop * .25 * .6);
   if (a) add(a === 1 ? 'Goal bonus' : a + ' goal bonuses', a * (8 + div * 7)); if (won) add('Win bonus', 20 + div * 24);
   const hit = GOALS[club.goal].ok(r); if (hit) add('Sponsor: ' + GOALS[club.goal].t, prize()); else rows.push(['Sponsor: ' + GOALS[club.goal].t, 'Missed']);
-  const f = won ? 6 + a + div * 5 : 2 + a; club.fans += f; rows.push(['New fans', '+' + f]);
+  const f = Math.round((won ? 6 + a + div * 5 : 2 + a) * (1 + (club.extras || 0) * .15)); club.fans += f; rows.push(['New fans', '+' + f]);
   // playing makes players better
   const grow = {}; const up = (i, k, n) => { const p = club.squad[i]; if (p.st[k] >= 99) return; p.st[k] = Math.min(99, p.st[k] + n); (grow[i] ??= {})[k] = (grow[i][k] || 0) + n; };
   G.rec.by.forEach((n, i) => { const p = club.squad[i]; p.goals = (p.goals || 0) + n; p.sg = (p.sg || 0) + n; if (n && !p.gk) up(i, 'shot', Math.min(2, n)); }); if (!b) up(0, 'saves', 2);
@@ -116,15 +117,24 @@ function clubResult() {
     const k = leaguePlayed(); record(club.team, club.opp, a, b); otherGames(k);
     text = `You're ${ord(place())} in the ${divName(div)} after ${k + 1} of 5.`;
   }
+  const names = club.squad.map((p, i) => G.rec.by[i] ? p.name + (G.rec.by[i] > 1 ? ' ' + G.rec.by[i] : '') : '').filter(Boolean);
+  text += `${names.length ? ' Scorers: ' + names.join(', ') + '.' : ''} Shots ${G.rec.shots.join(' - ')}.`;
   if (Math.random() < .25) { const [t, k, n] = any(NEWS), m = n * (1 + div); club[k] += m; rows.push([t, `+${m} ${k}`]); }
   rows.unshift(['Coins earned', '+' + (club.coins - purse)]);
   s.i++;
   const more = nextFixture(); review = more ? null : endSeason(); if (!more) nextFixture(); market(); saveClub(); tab = more ? 'squad' : 'league';
   if (review) panel(title, text, 'Season review', showReview, 'Skip to the club', openClub, rows, won);
   else panel(title, text, 'Back to the club', openClub, 'Play next', () => playClub(), rows, won);
+  const cell = $('cup').firstChild.lastChild; countUp(cell, 0, club.coins - purse - (review ? review.coins : 0), '+');
+}
+let counting = 0;
+function countUp(el, from, to, pre = '') { // numbers roll up to their new value
+  const id = ++counting, t0 = performance.now(), set = v => el.textContent = pre + Math.round(v).toLocaleString();
+  if (still || from === to) { set(to); return; }
+  const go = t => { const u = clamp((t - t0) / 600, 0, 1); set(id === counting ? from + (to - from) * (1 - (1 - u) ** 3) : to); if (u < 1 && id === counting) requestAnimationFrame(go); }; set(from); requestAnimationFrame(go);
 }
 function endSeason() {
-  const s = club.s, pos = place(), div = club.div, up = pos <= spots(), rows = [], add = (t, n) => { club.coins += n; rows.push([t, '+' + n]); };
+  const s = club.s, pos = place(), div = club.div, up = pos <= spots(), rows = [], had = club.coins, add = (t, n) => { club.coins += n; rows.push([t, '+' + n]); };
   if (pos === 1) club.honours.push({ k: 'league', d: lvl(), n: s.n });
   add(`Prize for finishing ${ord(pos)}`, Math.round([140, 90, 50, 35, 25, 15][pos - 1] * (1 + div * 1.2)));
   const star = [...club.squad].sort((x, y) => (y.sg || 0) - (x.sg || 0) || rate(y) - rate(x))[0], k = any(statsOf(star));
@@ -134,16 +144,17 @@ function endSeason() {
   let title = `Season ${s.n}: ${ord(pos)}`, text = pos === 1 ? `Champions of the ${divName(div)}! ` : `${cup}. `;
   if (up) { club.div++; club.fans += 30 + div * 20; rows.push(['Fans for going up', '+' + (30 + div * 20)]); title = div === 4 ? 'World champions!' : 'Promoted!'; text += club.div <= 4 ? `You move up to the ${divName(club.div)}, and your ground becomes a ${GROUNDS[club.div].toLowerCase()}.` : `On to ${divName(club.div)}.`; }
   else text += `Finish ${spots() === 2 ? 'in the top two' : 'first'} to go up. Your squad keeps everything it has learned.`;
-  newSeason(s.n + 1); return { title, text, rows, up };
+  newSeason(s.n + 1); return { title, text, rows, up, coins: club.coins - had };
 }
 function showReview() { const v = review; if (v.up) SFX.cup(); panel(v.title, v.text, 'Start next season', openClub, 'Main menu', goHome, v.rows, v.up); }
 
 /* ---- club screen ---- */
 const h = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k); return e; };
 const face = p => { const c = mk(SW, SH); c.getContext('2d').drawImage(sprite(clubLook(p), 'd', 'idle'), 0, 0); return c; };
-function openClub() { signing = null; startScene(); setMode('club'); drawClub(); $('menu').scrollTop = 0; }
+function openClub() { if (mode !== 'club') wipe(); signing = null; startScene(); setMode('club'); drawClub(); $('menu').scrollTop = 0; }
+let shown = null;
 function drawClub() {
-  $('coins').textContent = club.coins.toLocaleString(); $('fans').textContent = club.fans.toLocaleString();
+  if (shown !== club.coins) { countUp($('coins'), shown ?? club.coins, club.coins); shown = club.coins; } $('fans').textContent = club.fans.toLocaleString();
   $('cname').textContent = TEAMS[club.team].name; $('cdiv').textContent = `Season ${club.s.n}, ${divName(club.div)}`;
   $('next').textContent = `${isCup() ? 'Cup' : atHome() ? 'Home' : 'Away'} v ${TEAMS[club.opp].name}`;
   $('fname').textContent = `${isCup() ? `${cupName()} ${ROUND[club.s.round]}. ` : ''}Their rating ${theirs()}, yours ${ours()}`;
@@ -152,7 +163,7 @@ function drawClub() {
   $('path').replaceChildren(...SLOTS.map((k, i) => {
     const label = k === 'L' ? String(++lg) : ['QF', 'SF', 'Final'][cr++], res = club.s.done[i], won = res && +res.split(' - ')[0] > +res.split(' - ')[1], out = !res && k === 'C' && !club.s.alive;
     const li = h('li', `${i === club.s.i ? 'now' : ''} ${k === 'C' ? 'cup' : ''} ${res ? (won ? 'won' : 'lost') : ''} ${out ? 'out' : ''}`, k === 'C' ? 'Cup ' + label : 'Match ' + label, h('b', '', res ? res.replaceAll(' ', '') : i === club.s.i ? 'Next' : out ? 'Out' : '')); return li; }));
-  const can = { squad: club.squad.some(p => statsOf(p).some(k => p.st[k] < 99 && trainCost(p.st[k]) <= club.coins)), build: Object.keys(FAC).some(k => club.fac[k] < FMAX && facCost(k) <= club.coins), sign: club.market.some(n => n.cost <= club.coins && club.squad.some(p => p.gk === n.gk && rate(p) < rate(n))) };
+  const can = { squad: club.squad.some(p => statsOf(p).some(k => p.st[k] < 99 && trainCost(p.st[k]) <= club.coins)), build: Object.keys(FAC).some(k => club.fac[k] < FMAX && facCost(k) <= club.coins) || (EXTRAS[club.extras || 0] || [0, Infinity])[1] <= club.coins, sign: club.market.some(n => n.cost <= club.coins && club.squad.some(p => p.gk === n.gk && rate(p) < rate(n))) };
   for (const b of $('tabs').children) { b.setAttribute('aria-selected', b.dataset.t === tab); b.classList.toggle('can', !!can[b.dataset.t]); b.title = can[b.dataset.t] ? 'You can afford something here' : ''; }
   const box = $('cbody'); box.replaceChildren(...({ league: leagueTab, squad: squadTab, build: buildTab, sign: signTab, cups: cupsTab })[tab]());
 }
@@ -183,7 +194,11 @@ function train(k) {
   const p = club.squad[sel], great = Math.random() < .13; let n = Math.max(1, Math.round(2.5 + club.fac.gym * .7 + rand(1, -1))); if (great) n *= 2;
   n = Math.min(99 - p.st[k], n); p.st[k] += n; pop(sel, `+${n} ${k}`.toUpperCase(), great); great ? SFX.great() : SFX.train();
 }
-function buildTab() { return [h('div', 'facs', ...Object.keys(FAC).map(k => { const F = FAC[k], l = club.fac[k]; return h('div', 'fac', h('span', 'nm', `${F.name}${l ? ', level ' + l : ''}`, h('small', '', l < FMAX ? 'Next: ' + F.does(l + 1).replace(/^./, c => c.toLowerCase()) : F.does(l))), l < FMAX ? priced('bd-' + k, l ? 'Upgrade' : 'Build', facCost(k), () => { club.fac[k]++; built = k; builtT = 1; SFX.build(); }) : h('b', '', 'Finished')); }))]; }
+function buildTab() { return [h('div', 'facs', ...Object.keys(FAC).map(k => { const F = FAC[k], l = club.fac[k]; return h('div', 'fac', h('span', 'nm', `${F.name}${l ? ', level ' + l : ''}`, h('small', '', l < FMAX ? 'Next: ' + F.does(l + 1).replace(/^./, c => c.toLowerCase()) : F.does(l))), l < FMAX ? priced('bd-' + k, l ? 'Upgrade' : 'Build', facCost(k), () => { club.fac[k]++; built = k; builtT = 1; SFX.build(); }) : h('b', '', 'Finished')); }), extraRow())]; }
+function extraRow() {
+  const n = club.extras || 0, e = EXTRAS[n], had = EXTRAS.slice(0, n).map(x => x[0]).join(', ');
+  return h('div', 'fac', h('span', 'nm', e ? 'Ground extra: ' + e[0].toLowerCase() : 'Every ground extra built', h('small', '', (e ? '15% more new fans, and it looks lovely. ' : '') + (had ? 'You have: ' + had.toLowerCase() + '.' : ''))), e ? priced('bd-extra', 'Add', e[1], () => { club.extras = n + 1; SFX.build(); }) : h('b', '', 'Finished'));
+}
 function signTab() {
   if (signing !== null) {
     const n = club.market[signing], back = h('button', '', 'Cancel'); back.onclick = () => { signing = null; drawClub(); };
@@ -229,6 +244,12 @@ function drawScene(t, dt) {
   R4(0, 60, SCW, low, '#5abb50'); for (let a = 0; a < SCW; a += 48) R4(a, 94, 24, low - 94, '#4fae4a'); R4(0, 81, SCW, 10, '#e3c793'); R4(0, 81, SCW, 1, '#c4a46d'); R4(0, 90, SCW, 1, '#c4a46d'); R4(0, 94, SCW, 1, '#eaf7dc'); R4(SCW / 2, 94, 1, low - 94, '#eaf7dc');
   builtT = Math.max(0, builtT - dt * 1.6);
   ['shop', 'stand', 'gym', 'scout'].forEach((k, i) => { const b = built === k && builtT > 0 && !still ? Math.round(Math.abs(Math.sin(builtT * 9)) * builtT * 7) : 0; x.save(); x.translate(0, -b); building(slot(i), k, club.fac[k], t); x.restore(); if (built === k && builtT > .3) for (let j = 0; j < 9; j++) R4(slot(i) + (j * 37 % 66), BASE - 4 - (j * 23 % 18) * (1.6 - builtT), 5, 5, '#fff8eaaa'); });
+  const E = club.extras || 0;
+  if (E > 0) for (let a = 4; a < SCW; a += 9) { R4(a, 78, 2, 3, '#2f6f3a'); R4(a - 1, 76, 4, 2, ['#ff7ac0', '#ffd02e', '#fff8ea', '#ff4d4d'][(a / 9 | 0) % 4]); }
+  if (E > 1) for (let a = 0; a < SCW; a += 6) { const y = 63 + Math.round(Math.sin(a % 60 / 60 * Math.PI) * 4); R4(a, y, 6, 1, INK); R4(a + 1, y + 1, 4, 3, a % 12 ? TEAMS[club.team].a : '#fff8ea'); R4(a + 2, y + 4, 2, 1, a % 12 ? TEAMS[club.team].a : '#fff8ea'); }
+  if (E > 2) { const a = Math.round(SCW / 2) - 34; R4(a - 1, 111, 26, 8, INK); R4(a, 112, 24, 6, '#c9c3d6'); R4(a + 2, 112, 20, 3, '#6fc8e8'); R4(a + 11, 103, 2, 9, '#c9c3d6'); for (let i = 0; i < 8; i++) { const u = (t * .9 + i / 8) % 1, k = i % 2 ? 1 : -1; R4(a + 11 + Math.round(k * u * 9), 102 - Math.round(Math.sin(u * 3.14) * 8) + Math.round(u * 9), 2, 2, '#bfeeff'); } }
+  if (E > 3) { const a = Math.round(SCW / 2) + 14; R4(a - 1, 109, 18, 10, INK); R4(a, 110, 16, 8, '#a79dbd'); for (const [b, c, w, hh] of [[5, 88, 6, 6], [4, 94, 8, 8], [2, 89, 2, 7], [12, 89, 2, 7], [5, 102, 2, 8], [9, 102, 2, 8]]) { R4(a + b - 1, c - 1, w + 2, hh + 1, INK); R4(a + b, c, w, hh, '#ffd02e'); } R4(a + 5, 88, 2, 14, '#fff3b0'); }
+  if (E > 4 && !still) for (let i = 0; i < 3; i++) { const u = (t * .45 + i / 3) % 1, n = Math.floor(t * .45 + i / 3), a = ((n * 97 + i * 131) % 80 + 10) / 100 * SCW, y = 24 - Math.max(0, top) * .4 + (n * 13 + i * 7) % 14; if (u < .3) R4(a, 60 - (60 - y) * u / .3, 2, 4, '#fff3b0'); else if (u < .9) for (let j = 0; j < 14; j++) { const k = j / 14 * 6.28, q = (u - .3) * 32; R4(a + Math.cos(k) * q, y + Math.sin(k) * q + (u - .3) ** 2 * 20, 2, 2, ['#ffd02e', '#ff4d4d', '#8ff0ff'][i]); } }
   for (const f of folk) {
     f.w -= dt; f.hop = Math.max(0, f.hop - dt * 1.1); const dx = f.tx - f.x, dy = f.ty - f.y, m = hyp(dx, dy); f.mv = 0;
     if (m > 2 && f.w <= 0) { const v = f.fan ? 14 : 38; f.x += dx / m * v * dt; f.y += dy / m * v * dt; f.st += v * dt / 6; f.fx = dx; f.mv = 1; } else if (f.w <= 0) { f.w = rand(f.fan ? 4 : 1.6, .3); f.tx = rand(SCW - 12, 12); f.ty = f.fan ? rand(89, 86) : rand(124, 102); }
@@ -242,7 +263,9 @@ for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.t; signi
 $('goClub').onclick = () => { initSound(); store.set('pf-tut', ++tut); SFX.ui(); if (!club) newClub(pick); tab = 'league'; openClub(); };
 $('nextPlay').onclick = () => { initSound(); SFX.ui(); playClub(); };
 $('clubMenu').onclick = () => goHome();
-let sure = 0; $('clubReset').onclick = e => { const b = e.currentTarget; if (Date.now() - sure < 4000) { sure = 0; b.textContent = 'New club'; newClub(pick); tab = 'league'; openClub(); } else { sure = Date.now(); b.textContent = `Replace your ${TEAMS[club.team].name}?`; setTimeout(() => b.textContent = 'New club', 4000); } };
-migrate();
+let sure = 0; $('clubReset').onclick = e => { const b = e.currentTarget; if (Date.now() - sure < 4000) { sure = 0; b.textContent = 'New club'; store.set(OLD, club); newClub(pick); tab = 'league'; openClub(); } else { sure = Date.now(); b.textContent = `Replace your ${TEAMS[club.team].name}?`; setTimeout(() => b.textContent = 'New club', 4000); } };
+aimLabel = () => {
+  const e = $('aim'), on = mode === 'play' && M && M.club; if (e.hidden === on) e.hidden = !on; if (!on) return;
+  const g = GOALS[club.goal], r = { ...G.rec, a: G.t[0].score, b: G.t[1].score }, no = g.no && g.no(r) && !(g.ok(r)), t = 'Sponsor: ' + g.p(r); if (e.textContent !== t) e.textContent = t; const c = no ? 'no' : g.ok(r) ? 'yes' : ''; if (e.className !== c) e.className = c;
+};
 clubLabel = () => { $('goClub').textContent = club ? `Continue ${TEAMS[club.team].name}` : 'Start a club'; $('clubReset').hidden = !club; };
-home();

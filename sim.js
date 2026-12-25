@@ -2,6 +2,7 @@
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
 const HOME = [[.02, 0], [.24, 0], [.46, -.62], [.46, .62], [.68, 0]]; // keeper, back, wings, striker
+const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 98, SPRINT = 138, GRAV = 420, FRIC = 1.05;
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
@@ -254,7 +255,7 @@ function tick(dt, inp) {
   G.bufT -= dt; if (G.bufT <= 0) G.buf = ''; G.targetT -= dt; if (G.targetT <= 0) G.target = null; G.swT -= dt;
   const live = G.state === 'play';
   if (live) {
-    if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1.4; ev('end'); } } }
+    if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
     if (G.ctrl && !G.owner && !G.target && G.swT <= 0) autoSwitch(false);
     if (G.ctrl && G.owner && G.owner.t.i && G.swT <= 0) autoSwitch(false);
     think(G.t[0], dt); think(G.t[1], dt);
@@ -262,7 +263,8 @@ function tick(dt, inp) {
   } else {
     G.st -= dt;
     for (const p of G.all) { p.wx = p.wy = 0; const s = G.scorer; if (G.state === 'goal' && s && p.t === s.t && !p.gk && !busy(p)) { if (p === s) go(p, s.t.goalX - s.t.dir * 40, s.y < CY ? T + 22 : B - 22, 120); else go(p, s.x + (p.n - 2.5) * 14, s.y + (p.n % 2 ? 13 : -13), 110); } }
-    if (G.state === 'goal') { if (G.st < 2.5) G.slow = 1; if (G.st <= 0) { if (G.golden || G.clock <= 0) { G.state = 'end'; G.st = .1; ev('end'); } else kickoff(G.conceded); return; } }
+    if (G.state === 'goal') { if (G.st < PARTY - .1) G.slow = 1; if (G.t[0].human && G.st < PARTY - .3 && G.st > .1 && !G.wait && (inp.passHit || inp.shootHit)) G.st = 0; // skip the party
+      if (G.st <= 0) { if (G.golden || G.clock <= 0) { G.state = 'end'; G.st = .1; ev('end'); } else { kickoff(G.conceded); G.st = RESTART; } return; } }
     else if (G.st <= 0 && !G.done) { G.done = true; ev('done'); }
   }
   move(dt); ballTick(dt, inp, live);
@@ -359,7 +361,7 @@ function goalCheck() {
   const b = G.ball; let ti = -1; if (Math.abs(b.y - CY) < GH && b.z < GZ) { if (b.x > R + 4) ti = 0; if (b.x < L - 4) ti = 1; }
   if (ti < 0) return;
   const o = G.owner, by = G.last, own = by.t.i !== ti; if (o) { b.vx = o.t.dir * 90; b.vy = 0; G.owner = null; o.cool = 1; }
-  G.t[ti].score++; if (!ti) { if (G.rocket) G.rec.rockets++; if (G.rec.first < 0) G.rec.first = G.golden ? 0 : G.clock; if (!own) G.rec.by[by.n]++; } G.conceded = 1 - ti; G.state = 'goal'; G.st = 2.9; G.slow = .3; G.stop = .09; G.shake = 9; G.net[ti ? 0 : 1] = 1; G.excite = 1; G.charge = -1; G.target = null;
+  G.t[ti].score++; if (!ti) { if (G.rocket) G.rec.rockets++; if (G.rec.first < 0) G.rec.first = G.golden ? 0 : G.clock; if (!own) G.rec.by[by.n]++; } G.conceded = 1 - ti; G.state = 'goal'; G.st = PARTY; G.slow = .4; G.stop = .07; G.shake = 9; G.net[ti ? 0 : 1] = 1; G.excite = 1; G.charge = -1; G.target = null;
   G.scorer = own ? G.t[ti].p.slice(1).sort((p, q) => dist(p, b) - dist(q, b))[0] : by; G.cheer = ti;
   const k = G.t[ti].kit; for (let i = 0; i < 130; i++) G.fx.push({ x: b.x + rand(110, -110), y: b.y + rand(80, -80), z: rand(90, 20), vx: rand(60, -60), vy: rand(24, -24), vz: rand(80), l: rand(2.8, 1), c: [k.a, k.b, '#fff8ea', '#ffd02e'][i % 4], conf: 1 });
   ev('goal', ti, own);

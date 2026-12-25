@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Pocket Fives</title>
 <meta name="description" content="A fast five-a-side pixel art football game. Build a club from the park to the world title, or play a quick cup.">
-<meta name="claude:search" content="A top-down pixel art football (soccer) arcade game, five players a side in a walled cage with a noisy crowd. The player picks a team and plays 90-second matches in a quick three-round cup or a club mode, training named players, upgrading buildings, signing talent and playing league seasons and knockout cups up through five divisions and ever bigger stadiums, passing, shooting, curling shots and slide tackling with keyboard, gamepad or touch. In the spirit of Sensible Soccer and other retro arcade football games, with light management in the spirit of Kairosoft.">
+<meta name="claude:search" content="A top-down pixel art football (soccer) arcade game, five players a side in a walled cage with a noisy crowd. The player picks a team and plays 90-second matches in a quick three-round cup or a club mode, training named players, upgrading buildings, signing talent and playing league seasons and knockout cups up through five divisions and ever bigger stadiums, passing, shooting, curling shots and slide tackling with keyboard, gamepad or touch. In the spirit of Sensible Soccer and other retro arcade football games, with light management in the spirit of Kairosoft. The club saves automatically.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -15,9 +15,11 @@
 <div id="hud" hidden>
   <div id="score"><i id="c0"></i><b id="n0"></b><strong id="s0">0</strong><span id="clock">1:30</span><strong id="s1">0</strong><b id="n1"></b><i id="c1"></i></div>
   <div id="tools"><button id="pause">Pause</button></div>
+  <p id="aim" hidden></p>
   <p id="hint"></p>
 </div>
 <div id="big" aria-live="polite"></div>
+<div id="replay" hidden><b>Replay</b><span>Press pass or shoot to skip</span></div>
 
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
@@ -31,7 +33,7 @@
     <div id="teams" role="radiogroup" aria-label="Your team"></div>
     <div class="row">
       <button id="goClub" class="go">Start a club</button>
-      <div class="quick"><div id="levels" role="radiogroup" aria-label="Quick cup difficulty"></div><button id="play">Quick cup</button><button id="clubReset" hidden>New club</button></div>
+      <div class="quick"><div id="levels" role="radiogroup" aria-label="Quick cup difficulty"></div><button id="play">Quick cup</button><button id="clubReset" hidden>New club</button><button id="openSave">Your save</button></div>
     </div>
     <div id="keys">
       <p><kbd>WASD</kbd> or <kbd>Arrows</kbd> move</p>
@@ -43,7 +45,7 @@
     <p class="tip">Let go of a shot in the white band for a screamer, then steer to bend it.</p>
   </section>
   <section id="club" hidden>
-    <header><h2 id="cname"></h2><p id="cdiv"></p><p class="purse"><b id="coins" class="coin"></b><span><b id="fans"></b> fans</span></p><button id="clubMenu">Menu</button></header>
+    <header><h2 id="cname"></h2><p id="cdiv"></p><p class="purse"><b id="coins" class="coin"></b><span><b id="fans"></b> fans</span></p><button id="saved"></button><button id="clubMenu">Menu</button></header>
     <div class="ground">
       <div class="view"><canvas id="scene" aria-label="Your club ground"></canvas></div>
       <ol id="path" aria-label="This season"></ol>
@@ -62,11 +64,23 @@
     <div id="opts" hidden><button id="view"></button><button id="mute"></button></div>
     <div class="row"><button id="p1" class="go"></button><button id="p2"></button></div>
   </section>
+  <section id="save" hidden>
+    <h2>Your save</h2>
+    <p id="svState"></p>
+    <p id="svText"></p>
+    <div class="row"><button id="svCopy" class="go">Copy save code</button><button id="svOld" hidden></button></div>
+    <label for="svCode">Have a code from another device?</label>
+    <textarea id="svCode" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste it here"></textarea>
+    <p id="svNote" role="status"></p>
+    <div class="row"><button id="svLoad">Load this code</button><button id="svBack">Back</button></div>
+  </section>
 </main>
+<div id="wipe" aria-hidden="true"></div>
 <script src="art.js"></script>
 <script src="sound.js"></script>
 <script src="sim.js"></script>
 <script src="main.js"></script>
 <script src="club.js"></script>
+<script src="save.js"></script>
 </body>
 </html>

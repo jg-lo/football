@@ -15,13 +15,14 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 
 Let go of a shot in the white band for a screamer, then steer to bend it.
 
-Club progress is saved in your own browser, so each player and each device has a separate save.
+The club saves by itself in your browser after every match and purchase, with a backup copy. To move it to another device, open **Your save** on the menu and copy the save code.
 
 ## Files
 
 - `sim.js`: match rules and AI, with the tuning constants at the top
 - `main.js`: input, camera, drawing and menus
-- `club.js`: club mode, seasons, cups and saves
+- `club.js`: club mode, seasons and cups
+- `save.js`: saving, backups and save codes
 - `art.js`: pixel art and venues
 - `sound.js`: sound effects
 - `index.html`, `style.css`: page and layout
