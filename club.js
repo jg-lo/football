@@ -28,6 +28,7 @@ const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), any = l => l[M
 
 let club = null, sel = 1, tab = 'league', signing = null;
 const divName = d => DIVS[d] || 'Legends ' + (d - DIVS.length + 1);
+const rivalLooks = t => [0, 1, 2, 3, 4].map(i => makeLook(i ? TEAMS[t] : GK[1], (t * 3 + i * 2) % SKIN.length, (t + i * 5) % HAIR.length, (t + i) % 4)); // rivals always turn out with the same faces
 const clubLook = p => makeLook(p.gk ? GK[0] : TEAMS[club.team], p.skin, p.hair, p.style);
 const rate = p => { const s = statsOf(p); return Math.round(s.reduce((a, k) => a + p.st[k], 0) / s.length); };
 function recruit(gk, mid, taken) {
@@ -91,7 +92,7 @@ function playClub() {
   const venue = final ? Math.min(4, lvl() + 1) : lvl(), fill = atHome() ? clamp(.6 + club.fac.stand * .1, .6, 1.1) : 1, roll = Math.random();
   const sky = roll < .12 ? 'snow' : roll < .3 ? 'rain' : final || venue === 4 ? 'night' : venue === 3 ? 'dusk' : 'sun';
   const where = final ? `Final at the ${GROUNDS[venue].toLowerCase()}` : `${cup ? 'Cup tie' : atHome() ? 'Home' : 'Away'}${{ rain: ', in the rain', snow: ', in the snow', night: ', under lights', dusk: ', at dusk', sun: '' }[sky]}`;
-  begin({ club: true, a: club.team, b: club.opp, venue, fill, sky, title: cup ? (final ? 'Cup final' : 'Cup ' + ROUND[s.round]) : TEAMS[club.opp].name, small: `${where}. Sponsor: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, Array(5).fill({ st }));
+  begin({ club: true, a: club.team, b: club.opp, venue, fill, sky, title: fixtureName(), small: `${where}. Sponsor goal: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, rivalLooks(club.opp).map(look => ({ st, look })));
   G.t[0].gkSkill = Math.min(1, club.squad[0].st.saves / 100 + .15);
 }
 let review = null;
@@ -105,7 +106,7 @@ function clubResult() {
   const grow = {}; const up = (i, k, n) => { const p = club.squad[i]; if (p.st[k] >= 99) return; p.st[k] = Math.min(99, p.st[k] + n); (grow[i] ??= {})[k] = (grow[i][k] || 0) + n; };
   G.rec.by.forEach((n, i) => { const p = club.squad[i]; p.goals = (p.goals || 0) + n; p.sg = (p.sg || 0) + n; if (n && !p.gk) up(i, 'shot', Math.min(2, n)); }); if (!b) up(0, 'saves', 2);
   for (let i = 0; i < 2; i++) { const j = ri(0, 4); up(j, any(statsOf(club.squad[j])), 1); }
-  for (const i in grow) rows.push([club.squad[i].name, Object.entries(grow[i]).map(([k, n]) => `${STAT[k][0]} +${n}`).join(', ')]);
+  for (const i in grow) rows.push([club.squad[i].name, Object.entries(grow[i]).map(([k, n]) => `${STAT[k][0]} +${n}`).join(', '), 'up']);
   club.played++; let title = won ? `${a} - ${b}, you win` : `${a} - ${b}, you lost`, text;
   s.done[s.i] = `${a} - ${b}`;
   if (cup) {
@@ -114,13 +115,13 @@ function clubResult() {
     else if (round < 2) { s.round++; add('Cup run', (30 + div * 35) * (round + 1)); text = `Through to the ${ROUND[s.round]} of the ${cupName()}.`; }
     else { s.alive = false; s.cupWon = true; club.honours.push({ k: 'cup', d: lvl(), n: s.n }); add('Cup winners', 150 + div * 170); club.fans += 25 + div * 15; title = 'Cup winners!'; text = `The ${cupName()} is yours. It's in the trophy cabinet.`; SFX.cup(); }
   } else {
-    const k = leaguePlayed(); record(club.team, club.opp, a, b); otherGames(k);
-    text = `You're ${ord(place())} in the ${divName(div)} after ${k + 1} of 5.`;
+    const k = leaguePlayed(), was = place(); record(club.team, club.opp, a, b); otherGames(k);
+    const at = place(); text = `${at < was && k ? 'Up to' : at > was && k ? 'Down to' : 'You\'re'} ${ord(at)} in the ${divName(div)} after ${k + 1} of 5.`;
   }
   const names = club.squad.map((p, i) => G.rec.by[i] ? p.name + (G.rec.by[i] > 1 ? ' ' + G.rec.by[i] : '') : '').filter(Boolean);
   text += `${names.length ? ' Scorers: ' + names.join(', ') + '.' : ''} Shots ${G.rec.shots.join(' - ')}.`;
   if (Math.random() < .25) { const [t, k, n] = any(NEWS), m = n * (1 + div); club[k] += m; rows.push([t, `+${m} ${k}`]); }
-  rows.unshift(['Coins earned', '+' + (club.coins - purse)]);
+  rows.unshift(['Coins earned', '+' + (club.coins - purse), 'sum']);
   s.i++;
   const more = nextFixture(); review = more ? null : endSeason(); if (!more) nextFixture(); market(); saveClub(); tab = more ? 'squad' : 'league';
   if (review) panel(title, text, 'Season review', showReview, 'Skip to the club', openClub, rows, won);
@@ -155,9 +156,11 @@ function openClub() { if (mode !== 'club') wipe(); signing = null; startScene();
 let shown = null;
 function drawClub() {
   if (shown !== club.coins) { countUp($('coins'), shown ?? club.coins, club.coins); shown = club.coins; } $('fans').textContent = club.fans.toLocaleString();
-  $('cname').textContent = TEAMS[club.team].name; $('cdiv').textContent = `Season ${club.s.n}, ${divName(club.div)}`;
+  $('cname').textContent = TEAMS[club.team].name; $('cflag').style.background = TEAMS[club.team].a; $('cdiv').textContent = `Season ${club.s.n}, ${divName(club.div)}`;
   $('next').textContent = `${isCup() ? 'Cup' : atHome() ? 'Home' : 'Away'} v ${TEAMS[club.opp].name}`;
-  $('fname').textContent = `${isCup() ? `${cupName()} ${ROUND[club.s.round]}. ` : ''}Their rating ${theirs()}, yours ${ours()}`;
+  $('fname').textContent = fixtureName();
+  $('rA').textContent = ours(); $('rB').textContent = theirs(); $('rbA').style.cssText = `width:${ours()}%;background:${TEAMS[club.team].a}`; $('rbB').style.cssText = `width:${Math.min(100, theirs())}%;background:${TEAMS[club.opp].a}`;
+  lineup($('vsPic'), club.squad.map(clubLook), rivalLooks(club.opp), 'idle', 'idle');
   $('spon').textContent = `Sponsor pays ${prize()}: ${GOALS[club.goal].t.toLowerCase()}`;
   let lg = 0, cr = 0;
   $('path').replaceChildren(...SLOTS.map((k, i) => {
@@ -174,41 +177,51 @@ const chip = t => { const i = h('i', 'chip'); i.style.background = TEAMS[t].a; r
 function leagueTab() {
   const tb = h('table', 'league');
   tb.append(h('tr', '', ...[divName(club.div), 'P', 'W', 'L', 'GD', 'Pts'].map(t => h('th', '', t))));
-  standings().forEach((r, i) => tb.append(h('tr', `${r.t === club.team ? 'me' : ''} ${i === spots() - 1 ? 'line' : ''}`, h('td', '', chip(r.t), TEAMS[r.t].name), ...[r.p, r.w, r.l, (r.gd > 0 ? '+' : '') + r.gd, r.pts].map(v => h('td', '', String(v))))));
+  standings().forEach((r, i) => tb.append(h('tr', `${r.t === club.team ? 'me' : ''} ${i < spots() ? 'zone' : ''}`, h('td', '', h('span', 'n', String(i + 1)), chip(r.t), TEAMS[r.t].name), ...[r.p, r.w, r.l, (r.gd > 0 ? '+' : '') + r.gd, r.pts].map(v => h('td', '', String(v))))));
   return [tb, h('p', 'ask', `${spots() === 2 ? 'Top two go up' : 'The champions go up'}. This season's cup is the ${cupName()}.`)];
 }
 function cupsTab() {
   if (!club.honours.length && !club.history.length) return [h('p', 'ask', 'The cabinet is empty. Win a league or a cup to fill it.')];
   const METAL = ['#c98a5a', '#d5d9e0', '#ffd02e', '#8ff0ff', '#ff9ad5'];
-  const cab = h('div', 'cabinet', ...club.honours.map(o => { const cv2 = mk(16, 18), x = cv2.getContext('2d'), col = METAL[o.d], r = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
-    if (o.k === 'cup') { r(3, 1, 10, 8, col); r(1, 2, 2, 4, col); r(13, 2, 2, 4, col); r(5, 9, 6, 2, col); r(7, 11, 2, 3, col); } else { r(3, 1, 10, 10, col); r(5, 11, 6, 3, col); r(7, 4, 2, 5, '#fff'); r(6, 5, 4, 1, '#fff'); }
-    r(4, 2, 2, 5, '#fff8'); r(4, 14, 8, 3, '#6b4a3a'); return h('figure', '', cv2, h('figcaption', '', o.k === 'cup' ? CUPS[o.d] : DIVS[o.d], h('small', '', 'Season ' + o.n))); }));
-  return [club.honours.length ? cab : h('p', 'ask', 'No trophies yet.'), h('div', 'facs', ...club.history.map(y => h('div', 'fac', h('span', 'nm', `Season ${y.n}: ${ord(y.pos)} in the ${divName(y.d)}`, h('small', '', y.cup)))))];
+  const cab = h('div', 'cabinet', ...club.honours.map(o => { const cv2 = mk(24, 28), x = cv2.getContext('2d'), col = METAL[o.d], dk = shade(col, .72), r = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
+    if (o.k === 'cup') { r(6, 2, 12, 11, INK); r(2, 3, 20, 7, INK); r(4, 9, 16, 3, INK); r(8, 12, 8, 4, INK); r(10, 15, 4, 6, INK); r(7, 3, 10, 9, col); r(3, 4, 3, 5, col); r(18, 4, 3, 5, col); r(5, 5, 1, 3, INK); r(18, 5, 1, 3, INK); r(9, 12, 6, 3, col); r(11, 15, 2, 6, col); r(14, 3, 3, 9, dk); r(8, 4, 2, 6, '#fffb'); }
+    else { r(5, 2, 14, 14, INK); r(7, 15, 10, 4, INK); r(9, 18, 6, 3, INK); r(6, 3, 12, 12, col); r(8, 15, 8, 3, col); r(10, 18, 4, 3, col); r(15, 3, 3, 12, dk); r(11, 5, 2, 8, '#fff'); r(9, 7, 6, 2, '#fff'); r(9, 11, 2, 2, '#fff'); r(13, 11, 2, 2, '#fff'); }
+    r(6, 21, 12, 6, INK); r(7, 22, 10, 4, '#8a5a3a'); r(9, 23, 6, 2, '#ffd02e'); return h('figure', '', cv2, h('figcaption', '', o.k === 'cup' ? CUPS[o.d] : DIVS[o.d], h('small', '', 'Season ' + o.n))); }));
+  return [club.honours.length ? cab : h('p', 'ask', 'No trophies yet.'), h('div', '', ...club.history.map(y => h('div', 'past', h('span', '', `Season ${y.n}: ${ord(y.pos)} in the ${divName(y.d)}`, h('small', '', y.cup)))))];
 }
 function squadTab() {
-  return [h('p', 'ask', 'Tap a number to train it.'), h('div', 'grid', ...club.squad.map((p, i) => h('div', 'man',
-    h('span', 'who', face(p), h('span', '', p.name, h('small', '', `${p.gk ? 'Keeper' : p.goals === 1 ? '1 goal' : (p.goals || 0) + ' goals'}, ${rate(p)}`))),
+  return [h('div', 'grid', ...club.squad.map((p, i) => h('div', 'man',
+    h('span', 'who', face(p), h('span', '', p.name, h('small', '', `${p.gk ? 'Keeper' : p.goals === 1 ? '1 goal' : (p.goals || 0) + ' goals'}`)), h('b', 'rank', String(rate(p)))),
     ...statsOf(p).map(k => { const v = p.st[k], cost = trainCost(v), b = h('button', 'tr', h('span', '', STAT[k][0]), h('b', '', String(v)), v > 98 ? h('em', '', 'Max') : h('em', 'coin', String(cost)), meter(v, k)); b.id = `tr-${i}-${k}`; b.title = STAT[k][1]; b.disabled = v > 98 || club.coins < cost; b.onclick = () => { sel = i; buy(cost, () => train(k)); }; return b; }))))];
 }
 function train(k) {
   const p = club.squad[sel], great = Math.random() < .13; let n = Math.max(1, Math.round(2.5 + club.fac.gym * .7 + rand(1, -1))); if (great) n *= 2;
   n = Math.min(99 - p.st[k], n); p.st[k] += n; pop(sel, `+${n} ${k}`.toUpperCase(), great); great ? SFX.great() : SFX.train();
 }
-function buildTab() { return [h('div', 'facs', ...Object.keys(FAC).map(k => { const F = FAC[k], l = club.fac[k]; return h('div', 'fac', h('span', 'nm', `${F.name}${l ? ', level ' + l : ''}`, h('small', '', l < FMAX ? 'Next: ' + F.does(l + 1).replace(/^./, c => c.toLowerCase()) : F.does(l))), l < FMAX ? priced('bd-' + k, l ? 'Upgrade' : 'Build', facCost(k), () => { club.fac[k]++; built = k; builtT = 1; SFX.build(); }) : h('b', '', 'Finished')); }), extraRow())]; }
+const pips = l => h('span', 'pips', ...[0, 1, 2, 3, 4].map(i => h('i', i < l ? 'on' : '')));
+function thumb(k, l) { const c = mk(68, 80), was = sx2; sx2 = c.getContext('2d'); sx2.fillStyle = '#5abb50'; sx2.fillRect(0, 64, 68, 16); sx2.translate(0, -8); building(0, k, l, 1); sx2 = was; return c; }
+function buildTab() {
+  return [h('div', 'plots', ...Object.keys(FAC).map(k => { const F = FAC[k], l = club.fac[k];
+    return h('div', 'plot', thumb(k, l), h('span', '', F.name, pips(l), h('small', '', l < FMAX ? 'Next: ' + F.does(l + 1).replace(/^./, c => c.toLowerCase()) : F.does(l))), l < FMAX ? priced('bd-' + k, l ? 'Upgrade' : 'Build', facCost(k), () => { club.fac[k]++; built = k; builtT = 1; SFX.build(); }) : h('b', '', 'Finished')); }), extraRow())];
+}
 function extraRow() {
   const n = club.extras || 0, e = EXTRAS[n], had = EXTRAS.slice(0, n).map(x => x[0]).join(', ');
-  return h('div', 'fac', h('span', 'nm', e ? 'Ground extra: ' + e[0].toLowerCase() : 'Every ground extra built', h('small', '', (e ? '15% more new fans, and it looks lovely. ' : '') + (had ? 'You have: ' + had.toLowerCase() + '.' : ''))), e ? priced('bd-extra', 'Add', e[1], () => { club.extras = n + 1; SFX.build(); }) : h('b', '', 'Finished'));
+  return h('div', 'plot wide', h('span', '', e ? 'Ground extra: ' + e[0].toLowerCase() : 'Every ground extra built', h('small', '', (e ? '15% more new fans, and it looks lovely. ' : '') + (had ? 'You have: ' + had.toLowerCase() + '.' : ''))), e ? priced('bd-extra', 'Add', e[1], () => { club.extras = n + 1; SFX.build(); }) : h('b', '', 'Finished'));
 }
 function signTab() {
   if (signing !== null) {
     const n = club.market[signing], back = h('button', '', 'Cancel'); back.onclick = () => { signing = null; drawClub(); };
     return [h('p', 'ask', `Who makes way for ${n.name}?`), h('div', 'picks', ...club.squad.map((p, i) => { const b = h('button', '', face(p), h('span', '', p.name), h('b', '', String(rate(p)))); b.disabled = p.gk !== n.gk; b.onclick = () => buy(n.cost, () => { const { cost, ...q } = n; club.squad[i] = q; club.market.splice(signing, 1); signing = null; sel = i; tab = 'squad'; startScene(); pop(i, 'HELLO!', true); SFX.great(); }); return b; })), back];
   }
-  return [h('div', 'facs', ...club.market.map((p, i) => { const b = h('button', 'buy', 'Sign', h('b', 'coin', String(p.cost))); b.disabled = club.coins < p.cost; b.onclick = () => { signing = i; drawClub(); }; return h('div', 'fac', face(p), h('span', 'nm', `${p.name}, ${p.gk ? 'keeper' : 'outfield'}, ${rate(p)}`, h('small', '', statsOf(p).map(k => `${STAT[k][0]} ${p.st[k]}`).join(', '))), b); })), h('p', 'ask', 'New faces turn up after every match.')];
+  return [h('div', 'cards', ...club.market.map((p, i) => {
+    const b = h('button', 'buy', 'Sign', h('b', 'coin', String(p.cost))); b.disabled = club.coins < p.cost; b.onclick = () => { signing = i; drawClub(); SFX.ui(); };
+    const mine = club.squad.filter(q => q.gk === p.gk).sort((x, y) => rate(x) - rate(y))[0]; // compared with whoever would most likely make way
+    return h('div', 'pro', h('span', 'who', face(p), h('span', '', p.name, h('small', '', p.gk ? 'Keeper' : 'Outfield')), h('b', 'rank', String(rate(p)))),
+      ...statsOf(p).map(k => { const d = p.st[k] - mine.st[k]; return h('span', 'line', STAT[k][0], meter(p.st[k], k), h('b', '', String(p.st[k])), h('em', d < 0 ? 'less' : '', d ? (d > 0 ? '+' : '') + d : '')); }), h('small', '', 'Compared with ' + mine.name), b); })), h('p', 'ask', 'New faces turn up after every match.')];
 }
 
 /* ---- the little world above it ---- */
-const sc = $('scene'), sx2 = sc.getContext('2d'); let folk = [], pops = [], built = '', builtT = 0, SCW = 340; const SCH = 128, BASE = 80;
+const sc = $('scene'); let sx2 = sc.getContext('2d'); let folk = [], pops = [], built = '', builtT = 0, SCW = 340; const SCH = 128, BASE = 80;
 function startScene() { folk = club.squad.map((p, i) => ({ look: clubLook(p), x: 30 + i * 48, y: 102 + i % 3 * 9, tx: 30 + i * 48, ty: 102 + i % 3 * 9, w: rand(2), hop: 0, fx: 1, st: 0 })); for (let i = 0; i < Math.min(12, club.fans / 45 | 0); i++) folk.push({ fan: true, look: makeLook(any([TEAMS[club.team], { a: '#7d8fb3', b: '#fff8ea', s: '#3b3550', pat: 'plain' }, { a: '#c98a5a', b: '#fff8ea', s: '#3b3550', pat: 'plain' }]), ri(0, 4), ri(0, 5), ri(0, 3)), x: rand(SCW), y: 88, tx: rand(SCW), ty: 88, w: rand(3), hop: 0, fx: 1, st: 0 }); pops = []; }
 function pop(i, t, great) { const f = folk[i]; f.hop = 1; f.w = 1.2; f.tx = f.x; f.ty = f.y; pops.push({ x: f.x, y: f.y - 28, t, l: 1.3, c: great ? '#ffd02e' : '#fff8ea', f: i }); }
 function building(x, k, l, t) {
@@ -230,9 +243,9 @@ function building(x, k, l, t) {
     box(10, -hh - 14, 42, 14, '#d9a566'); box(16, -hh - 11, 28, 6, '#2b3a55'); r(26, -hh - 10, 4, 4, SKIN[1]); r(26, -hh - 11, 4, 1, HAIR[1]); const s = Math.sin(t * .8) > 0 ? 1 : -1; r(s > 0 ? 30 : 20, -hh - 9, 6, 2, '#ffd02e'); for (let i = 0; i < 5; i++) r(7 + i * 3, -hh - 15 - i * 2, 48 - i * 6, 2, i % 2 ? '#7a3f9c' : '#8a4fb0'); if (l > 3) { r(31, -hh - 34, 1, 11, INK); r(32, -hh - 34 + (Math.sin(t * 5) > 0), 7, 4, TEAMS[club.team].a); }
   }
 }
-const slot = i => Math.round((SCW - 4 * 68) / 5 * (i + 1) + 68 * i);
+const slot = i => { const w = Math.min(SCW, 520); return Math.round((SCW - w) / 2 + (w - 4 * 68) / 5 * (i + 1) + 68 * i); };
 function drawScene(t, dt) {
-  const d = devicePixelRatio || 1, bw = Math.round(sc.clientWidth * d), bh = Math.round(sc.clientHeight * d); if (!bw || !bh) return; const s = Math.max(1, Math.floor(Math.min(bw / 262, bh / 92))); SCW = bw / s;
+  const d = devicePixelRatio || 1, bw = Math.round(sc.clientWidth * d), bh = Math.round(sc.clientHeight * d); if (!bw || !bh) return; const s = Math.max(1, Math.floor(Math.min(bw / 262, bh / 84))); SCW = bw / s;
   if (sc.width !== bw || sc.height !== bh) { sc.width = bw; sc.height = bh; }
   const extra = bh / s - SCH, top = extra > 0 ? Math.round(extra * .55) : Math.round(extra * .7), low = SCH + Math.max(0, extra - top) + 1; // spare height becomes sky and grass
   const x = sx2, q = v => Math.round(v * s) / s; x.setTransform(s, 0, 0, s, 0, top * s); x.imageSmoothingEnabled = false; const R4 = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
@@ -259,13 +272,22 @@ function drawScene(t, dt) {
   pops = pops.filter(p => (p.l -= dt) > 0); for (const p of pops) { const w = p.t.length * 4, a = Math.round(clamp(p.x - w / 2, 2, SCW - w - 2)), b = Math.round(p.y - (1.3 - p.l) * 16); R4(a - 2, b - 2, w + 3, 9, INK); tiny(x, p.t, a, b, p.c); }
 }
 sc.onclick = () => { tab = 'build'; signing = null; drawClub(); };
-for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.t; signing = null; drawClub(); SFX.ui(); };
-$('goClub').onclick = () => { initSound(); store.set('pf-tut', ++tut); SFX.ui(); if (!club) newClub(pick); tab = 'league'; openClub(); };
-$('nextPlay').onclick = () => { initSound(); SFX.ui(); playClub(); };
+for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.t; signing = null; drawClub(); };
+$('goClub').onclick = () => { tab = 'league'; openClub(); };
+$('nextPlay').onclick = () => playClub();
 $('clubMenu').onclick = () => goHome();
-let sure = 0; $('clubReset').onclick = e => { const b = e.currentTarget; if (Date.now() - sure < 4000) { sure = 0; b.textContent = 'New club'; store.set(OLD, club); newClub(pick); tab = 'league'; openClub(); } else { sure = Date.now(); b.textContent = `Replace your ${TEAMS[club.team].name}?`; setTimeout(() => b.textContent = 'New club', 4000); } };
+hasClub = () => !!club;
+foundClub = () => {
+  if (club && Date.now() - sure > 4000) { sure = Date.now(); $('start').textContent = `Replace your ${TEAMS[club.team].name}?`; setTimeout(() => { if (mode === 'home') startLabel(); }, 4000); return; }
+  if (club) store.set(OLD, club); newClub(pick); pane = 'club'; tab = 'league'; openClub();
+};
 aimLabel = () => {
   const e = $('aim'), on = mode === 'play' && M && M.club; if (e.hidden === on) e.hidden = !on; if (!on) return;
   const g = GOALS[club.goal], r = { ...G.rec, a: G.t[0].score, b: G.t[1].score }, no = g.no && g.no(r) && !(g.ok(r)), t = 'Sponsor: ' + g.p(r); if (e.textContent !== t) e.textContent = t; const c = no ? 'no' : g.ok(r) ? 'yes' : ''; if (e.className !== c) e.className = c;
 };
-clubLabel = () => { $('goClub').textContent = club ? `Continue ${TEAMS[club.team].name}` : 'Start a club'; $('clubReset').hidden = !club; };
+clubLabel = () => {
+  $('goClub').hidden = !club; if (!club) return;
+  const T = TEAMS[club.team]; $('goClub').textContent = 'Continue ' + T.name; $('cpName').textContent = T.name;
+  $('cpText').textContent = `Season ${club.s.n} in the ${divName(club.div)}, ${ord(place())} in the table. ${club.honours.length ? club.honours.length + (club.honours.length > 1 ? ' trophies' : ' trophy') + ' in the cabinet.' : 'No trophies yet.'}`;
+  $('cpNext').textContent = `Next: ${isCup() ? cupName() + ' ' + ROUND[club.s.round] + ' ' : atHome() ? 'home ' : 'away '}v ${TEAMS[club.opp].name}`; lineup($('cpPic'), club.squad.map(clubLook), null, 'idle');
+};

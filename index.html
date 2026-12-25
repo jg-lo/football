@@ -18,6 +18,12 @@
   <p id="aim" hidden></p>
   <p id="hint"></p>
 </div>
+<div id="intro" hidden>
+  <p id="inTitle"></p>
+  <canvas id="inPic" width="240" height="44"></canvas>
+  <div><b id="inA"></b><span>v</span><b id="inB"></b></div>
+  <p id="inText"></p>
+</div>
 <div id="big" aria-live="polite"></div>
 <div id="replay" hidden><b>Replay</b><span>Press pass or shoot to skip</span></div>
 
@@ -27,50 +33,72 @@
 </div>
 
 <main id="menu">
+  <canvas id="conf" aria-hidden="true"></canvas>
   <section id="home">
-    <h1>Pocket Fives</h1>
-    <p class="lead">Five a side, walls all round, 90 seconds a match. Build a club from the park to the world title, or play a quick cup.</p>
-    <div id="teams" role="radiogroup" aria-label="Your team"></div>
-    <div class="row">
-      <button id="goClub" class="go">Start a club</button>
-      <div class="quick"><div id="levels" role="radiogroup" aria-label="Quick cup difficulty"></div><button id="play">Quick cup</button><button id="clubReset" hidden>New club</button><button id="openSave">Your save</button></div>
+    <div class="front">
+      <h1>Pocket <span>Fives</span></h1>
+      <nav id="modes" aria-label="Main menu">
+        <button id="goClub" class="go" hidden>Continue</button>
+        <button id="goNew">New club</button>
+        <button id="goCup">Quick cup</button>
+        <button id="openSave">Your save</button>
+        <button id="goHelp">How to play</button>
+      </nav>
+      <div class="snd"><button id="muteHome"></button><button id="musicHome"></button></div>
     </div>
-    <div id="keys">
-      <p><kbd>WASD</kbd> or <kbd>Arrows</kbd> move</p>
-      <p><kbd>J</kbd> or <kbd>Z</kbd> pass, switch player</p>
-      <p><kbd>K</kbd> or <kbd>X</kbd> hold to shoot, tap to tackle</p>
-      <p><kbd>Shift</kbd> or <kbd>L</kbd> sprint</p>
+    <div class="pane card" id="pane">
+      <div id="clubPane"><h3 id="cpName"></h3><p id="cpText"></p><canvas id="cpPic" width="120" height="40"></canvas><p id="cpNext"></p></div>
+      <div id="pickPane">
+        <h3 id="pkTitle"></h3><p id="pkText"></p>
+        <div id="teams" role="radiogroup" aria-label="Your team"></div>
+        <div id="levels" role="radiogroup" aria-label="Difficulty"></div>
+        <button id="start" class="go"></button>
+      </div>
+      <div id="helpPane">
+        <h3>How to play</h3>
+        <div id="keys">
+          <p><kbd>WASD</kbd><kbd>Arrows</kbd><span>Move</span></p>
+          <p><kbd>J</kbd><kbd>Z</kbd><span>Pass, or switch player when defending</span></p>
+          <p><kbd>K</kbd><kbd>X</kbd><span>Hold to shoot, or slide tackle when defending</span></p>
+          <p><kbd>Shift</kbd><kbd>L</kbd><span>Sprint</span></p>
+        </div>
+        <p id="keysTouch">Left thumb moves, push it all the way to sprint. Right thumb passes and shoots.</p>
+        <p>The target in the goal shows where your shot is going. Move up or down to aim, and let go in the white band for a screamer. Keep steering after the shot to bend it.</p>
+        <p class="tip">Gamepads work too: A passes, B shoots, a shoulder button sprints.</p>
+      </div>
     </div>
-    <p id="keysTouch">Left thumb moves, push it all the way to sprint. Right thumb passes and shoots.</p>
-    <p class="tip">Let go of a shot in the white band for a screamer, then steer to bend it.</p>
   </section>
   <section id="club" hidden>
-    <header><h2 id="cname"></h2><p id="cdiv"></p><p class="purse"><b id="coins" class="coin"></b><span><b id="fans"></b> fans</span></p><button id="saved"></button><button id="clubMenu">Menu</button></header>
+    <header><i id="cflag"></i><h2 id="cname"></h2><p id="cdiv"></p><p class="purse"><b id="coins" class="coin"></b><b id="fans" class="fan"></b></p><button id="saved"></button><button id="clubMenu">Menu</button></header>
+    <div class="view"><canvas id="scene" aria-label="Your club ground"></canvas></div>
     <div class="ground">
-      <div class="view"><canvas id="scene" aria-label="Your club ground"></canvas></div>
       <ol id="path" aria-label="This season"></ol>
-      <div class="fixture"><p><span id="next"></span><small id="fname"></small><small id="spon"></small></p><button id="nextPlay" class="go">Play</button></div>
+      <div class="fixture card">
+        <canvas id="vsPic" width="150" height="48"></canvas>
+        <div class="rates"><b id="rA"></b><span><i id="rbA"></i></span><em>Rating</em><span><i id="rbB"></i></span><b id="rB"></b></div>
+        <div class="go-row"><p><span id="next"></span><small id="fname"></small><small id="spon"></small></p><button id="nextPlay" class="go">Play</button></div>
+      </div>
     </div>
     <div class="desk">
       <div id="tabs" role="tablist"><button role="tab" data-t="league">League</button><button role="tab" data-t="squad">Squad</button><button role="tab" data-t="build">Build</button><button role="tab" data-t="sign">Sign</button><button role="tab" data-t="cups">Trophies</button></div>
       <div id="cbody"></div>
     </div>
   </section>
-  <section id="panel" hidden>
+  <section id="panel" class="card" hidden>
+    <canvas id="pc" width="200" height="40"></canvas>
     <h2 id="pt"></h2>
     <p id="pp"></p>
-    <canvas id="pc" width="96" height="40"></canvas>
     <ol id="cup"></ol>
-    <div id="opts" hidden><button id="view"></button><button id="mute"></button></div>
+    <div id="opts" hidden><button id="view"></button><button id="mute"></button><button id="music"></button></div>
     <div class="row"><button id="p1" class="go"></button><button id="p2"></button></div>
   </section>
-  <section id="save" hidden>
+  <section id="save" class="card" hidden>
     <h2>Your save</h2>
     <p id="svState"></p>
     <p id="svText"></p>
     <div class="row"><button id="svCopy" class="go">Copy save code</button><button id="svOld" hidden></button></div>
     <label for="svCode">Have a code from another device?</label>
-    <textarea id="svCode" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste it here"></textarea>
+    <textarea id="svCode" rows="2" spellcheck="false" autocomplete="off" placeholder="Paste it here"></textarea>
     <p id="svNote" role="status"></p>
     <div class="row"><button id="svLoad">Load this code</button><button id="svBack">Back</button></div>
   </section>

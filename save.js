@@ -82,8 +82,8 @@ function saveLabel() {
 }
 let backTo = 'home';
 function openSave() { backTo = mode === 'club' ? 'club' : 'home'; setMode('save'); $('panel').hidden = true; $('save').hidden = false; $('svNote').textContent = ''; $('svCode').value = ''; saveLabel(); }
-$('saved').onclick = $('openSave').onclick = () => { SFX.ui(); openSave(); };
-$('svBack').onclick = () => { SFX.ui(); backTo === 'club' && club ? openClub() : goHome(); };
+$('saved').onclick = $('openSave').onclick = openSave;
+$('svBack').onclick = () => { backTo === 'club' && club ? openClub() : goHome(); };
 $('svCopy').onclick = async () => {
   const code = toCode(club);
   try { await navigator.clipboard.writeText(code); $('svNote').textContent = 'Copied. Paste it here on your other device.'; }
@@ -93,7 +93,7 @@ $('svLoad').onclick = () => {
   const c = fromCode($('svCode').value); if (!c) { $('svNote').textContent = 'That code does not work. Check that you copied all of it.'; return; }
   adopt(c, true); saveClub(); SFX.great(); openClub();
 };
-$('svOld').onclick = () => { const o = readClub(OLD); if (o) { adopt(o, true); saveClub(); SFX.ui(); openClub(); } };
+$('svOld').onclick = () => { const o = readClub(OLD); if (o) { adopt(o, true); saveClub(); openClub(); } };
 
 // another tab of the same browser saved: carry on from the newer one
 addEventListener('storage', e => { if (e.key !== SAVE || (mode !== 'home' && mode !== 'club')) return; const c = readClub(SAVE); if (c && (!club || c.id !== club.id || c.t > club.t)) { club = c; saveLabel(); clubLabel(); if (mode === 'club') openClub(); } });

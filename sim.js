@@ -108,9 +108,10 @@ function autoSwitch(force) {
   let best = null, m = 1e9; for (const p of G.t[0].p) if (!p.gk && cost(p) < m) { m = cost(p); best = p; }
   const c = G.ctrl; if (!c || c.gk || cost(c) > m + (force ? 14 : 70)) setCtrl(best);
 }
+const nextUp = () => { const b = G.ball; return G.t[0].p.filter(p => !p.gk && p !== G.ctrl && p.act !== 'down').sort((a, c) => dist(a, b) - dist(c, b))[0]; };
 function manualSwitch() {
-  const b = G.ball, l = G.t[0].p.filter(p => !p.gk && p !== G.ctrl && p.act !== 'down').sort((a, c) => dist(a, b) - dist(c, b));
-  if (l[0]) { setCtrl(l[0]); G.swT = 1.2; ev('switch'); }
+  const q = nextUp();
+  if (q) { setCtrl(q); G.swT = 1.2; ev('switch'); }
 }
 function control(p, inp, dt) {
   const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
@@ -290,7 +291,8 @@ function move(dt) {
 function ballTick(dt, inp, live) {
   const b = G.ball, o = G.owner;
   if (o) {
-    const run = hyp(o.vx, o.vy), r = o.gk ? 6 : 7.5 + run / 45, tx = o.x + o.fx * r, ty = o.y + o.fy * r * .85 + 1, k = 1 - Math.exp(-22 * dt), px = b.x, py = b.y;
+    const run = hyp(o.vx, o.vy), r = o.gk ? 6 : 7.5 + run / 45 + (run > 30 ? Math.max(0, Math.sin(o.step * 1.57)) * 2.4 : 0), // little touches, one a stride
+      tx = o.x + o.fx * r, ty = o.y + o.fy * r * .85 + 1, k = 1 - Math.exp(-22 * dt), px = b.x, py = b.y;
     b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.z = o.gk ? 7 : Math.max(0, b.z - 90 * dt); b.roll += hyp(b.x - px, b.y - py);
     if (Math.abs(b.y - CY) > GH - 3) b.x = clamp(b.x, L + 3, R - 3); b.y = clamp(b.y, T + 3, B - 3);
     if (!live) return;

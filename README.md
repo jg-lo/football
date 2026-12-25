@@ -13,7 +13,9 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 | K or X | Hold to shoot, tap to tackle |
 | Shift or L | Sprint |
 
-Let go of a shot in the white band for a screamer, then steer to bend it.
+While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it.
+
+Menus work with the arrow keys and Enter, or a gamepad.
 
 The club saves by itself in your browser after every match and purchase, with a backup copy. To move it to another device, open **Your save** on the menu and copy the save code.
 
@@ -24,5 +26,5 @@ The club saves by itself in your browser after every match and purchase, with a 
 - `club.js`: club mode, seasons and cups
 - `save.js`: saving, backups and save codes
 - `art.js`: pixel art and venues
-- `sound.js`: sound effects
+- `sound.js`: sound effects and music, all synthesised
 - `index.html`, `style.css`: page and layout

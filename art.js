@@ -144,6 +144,17 @@ function buildGround(k0, k1, venue, fill = 1) {
   }
   // apron and turf
   rect(L - 32, T - 4, PW + 64, PH + 12, V.wild ? '#8a6a48' : '#6b4a3a');
+  { // touchline clutter: worn ground, a bench each side, kit bags, bottles, cones and spare balls
+    const lite = V.wild ? '#9a7a55' : '#7b5848', dark = V.wild ? '#76583a' : '#593c30';
+    for (let i = 0; i < 420; i++) rect((i % 2 ? L - 32 + rnd() * 24 : R + 7 + rnd() * 23) | 0, T - 4 + rnd() * (PH + 10) | 0, 2 + rnd() * 2 | 0, 1, rnd() < .5 ? lite : dark);
+    for (const [e, k] of [[L - 27, k0], [R + 11, k1]]) for (const y0 of [T + 26, B - 86]) {
+      rect(e - 1, y0 + 2, 15, 58, '#0004'); rect(e, y0, 12, 56, INK); rect(e + 1, y0 + 1, 10, 54, k.a); rect(e + 1, y0 + 1, 3, 54, shade(k.a, .75)); for (let j = 0; j < 5; j++) rect(e + 5, y0 + 4 + j * 10, 5, 7, '#fff8ea'); // bench
+      rect(e + 1, y0 + 63, 10, 7, INK); rect(e + 2, y0 + 64, 8, 5, k.b); rect(e + 5, y0 + 62, 2, 2, INK); // bag
+      for (let j = 0; j < 3; j++) { rect(e + j * 4, y0 - 8, 3, 6, INK); rect(e + 1 + j * 4, y0 - 7, 1, 4, '#8fdcf0'); } // bottles
+    }
+    for (const [a, b] of [[L - 24, CY - 62], [R + 18, CY + 60]]) { rect(a, b, 6, 6, INK); rect(a + 1, b + 1, 4, 4, '#fff'); rect(a + 2, b + 2, 1, 1, INK); }
+    for (const [a, b] of [[L - 14, CY + 58], [R + 12, CY - 60]]) { rect(a + 1, b, 3, 6, '#ff8a2e'); rect(a, b + 5, 5, 2, '#c65a14'); rect(a + 1, b + 2, 3, 1, '#fff8ea'); }
+  }
   for (let i = 0; i < 10; i++) rect(L + i * 56, T, 56, PH, V.turf[i % 2]);
   if (V.check) for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) rect(L + i * 56, T + j * 40, 56, 40, '#ffffff14');
   for (let i = 0; i < V.mud; i++) rect(L + rnd() * (PW - 8) | 0, T + rnd() * (PH - 3) | 0, 3 + rnd() * 5 | 0, 2, '#8a7a3c66');
@@ -155,6 +166,10 @@ function buildGround(k0, k1, venue, fill = 1) {
   for (let a = 0; a < 6.283; a += .02) dot(CX - 1 + Math.cos(a) * 44, CY - 1 + Math.sin(a) * 44);
   for (let a = -1.571; a < 1.571; a += .01) { dot(L + Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); dot(R - 2 - Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); }
   rect(CX - 3, CY - 3, 6, 6, chalk); rect(L + 66, CY - 2, 4, 4, chalk); rect(R - 70, CY - 2, 4, 4, chalk);
+  // light: the boards and stands throw a soft shadow on the turf, and goalmouths are worn
+  rect(L, T, PW, 7, '#00000022'); rect(L, T, PW, 3, '#00000022'); rect(L, T, 4, PH, '#00000018'); rect(L, B - 3, PW, 3, '#ffffff14');
+  for (let a = L; a < R; a += 2) if (rnd() < .5) rect(a, T + 7, 1, 1 + rnd() * 2 | 0, '#00000022');
+  for (let i = 0; i < 46; i++) { const a = L + 6 + rnd() * (PW - 12) | 0, b = T + 12 + rnd() * (PH - 20) | 0; rect(a, b, 1, 2, '#3f8f40'); rect(a + 2, b - 1, 1, 3, '#3f8f40'); rect(a + 4, b, 1, 2, '#7fd06e'); }
   // boards
   rect(L - 6, T - 14, PW + 12, 14, INK); rect(L - 5, T - 13, PW + 10, 11, V.plank);
   const ads = [['HOT PIES', '#ff4d4d', '#fff8ea'], ['BOOT ROOM', '#fff8ea', '#2b1735'], ['HALF TIME TEA', '#2f6fe0', '#fff8ea'], ['TOP BINS', '#ffd02e', '#2b1735'], ['NUTMEG CO', '#432650', '#fff8ea'], ['PLAY THE WALL', '#fff8ea', '#e8412f']];
@@ -192,6 +207,26 @@ function buildGround(k0, k1, venue, fill = 1) {
   ground = [c, up];
 }
 
+// marks that stay for the rest of the match
+function scuff(x, y, w, h, c) { if (x > L + 3 && x < R - 6 && y > T + 3 && y < B - 5) for (const g of ground) { const q = g.getContext('2d'); q.fillStyle = c; q.fillRect(Math.round(x), Math.round(y), w, h); } }
+// pools of floodlight, in chunky steps
+let lamps = null;
+function lampMap() {
+  if (lamps) return lamps; const k = 6, c = mk(WW / k | 0, WH / k | 0), x = c.getContext('2d');
+  for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
+    let v = 0; for (const [a, b] of [[L + 110, T + 80], [R - 110, T + 80], [L + 110, B - 70], [R - 110, B - 70], [CX, CY]]) v += Math.max(0, 1 - Math.hypot(i * k - a, (j * k - b) * 1.25) / 190);
+    const q = Math.min(4, Math.floor(v * 4 + ((i + j) % 2 ? .25 : 0))); if (q) { x.fillStyle = `rgba(255,246,200,${q * .045})`; x.fillRect(i, j, 1, 1); }
+  }
+  return lamps = c;
+}
+/* ---- line-ups for cards and screens ---- */
+function lineup(c, a, b, poseA, poseB) {
+  const x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
+  for (let i = 0; i < w; i += 20) { x.fillStyle = i / 20 % 2 ? '#4fae4a' : '#5abb50'; x.fillRect(i, 0, 20, h); }
+  const put = (p, px, pose, flip) => { x.fillStyle = '#1b3b1e66'; x.fillRect(px - 5, h - 6, 11, 3); x.save(); x.translate(px, h - 4); if (flip) x.scale(-1, 1); x.drawImage(sprite(p, 'd', pose), -9, -20); x.restore(); };
+  const half = b ? w / 2 : w, gap = b ? Math.min(19, (half - 14) / 5) : w / 5.6;
+  a.forEach((p, i) => put(p, Math.round(b ? half - 16 - i * gap : w / 2 + (i - 2) * gap), poseA)); if (b) { b.forEach((p, i) => put(p, Math.round(half + 16 + i * gap), poseB, true)); x.fillStyle = '#eaf7dc'; x.fillRect(half - 1, 0, 2, h); }
+}
 /* ---- goals ---- */
 function netCanvas() {
   const c = mk(GD + 2, GH * 2 + GZ), x = c.getContext('2d');

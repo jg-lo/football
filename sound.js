@@ -1,5 +1,5 @@
 // Every sound is synthesised. Nothing plays until the first click or key.
-let ac, master, crowdGain, muted = false, noiseBuf;
+let ac, master, crowdGain, musicBus, muted = false, noiseBuf;
 try { muted = localStorage.getItem('pf-mute') === '1'; } catch {}
 function initSound() {
   if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
@@ -11,6 +11,8 @@ function initSound() {
   const n = ac.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
   const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5;
   crowdGain = ac.createGain(); crowdGain.gain.value = 0; n.connect(f).connect(crowdGain).connect(master); n.start();
+  musicBus = ac.createGain(); musicBus.gain.value = 0; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2600; musicBus.connect(soft).connect(master);
+  bar = 0; nextBar = ac.currentTime + .1; setInterval(playAhead, 250);
 }
 function setMute(m) { muted = m; try { localStorage.setItem('pf-mute', m ? '1' : '0'); } catch {} if (ac) master.gain.setTargetAtTime(m ? 0 : .7, ac.currentTime, .02); }
 function crowdLevel(v) { if (ac) crowdGain.gain.setTargetAtTime(v, ac.currentTime, .15); }
@@ -44,3 +46,27 @@ const SFX = {
   ui() { tone(520, 780, .06, .12, 'square'); },
   cup() { [523, 523, 523, 698, 880, 784, 698, 880, 1047].forEach((f, i) => tone(f, f, .17, .14, 'square', i * .14)); },
 };
+
+/* ---- music: a small tune for the menus and the club, silent during play ---- */
+let tunes = true, bar = 0, nextBar = 0, musicAt = -1; try { tunes = localStorage.getItem('pf-music') !== '0'; } catch {}
+function setMusic(on) { tunes = on; musicAt = -1; try { localStorage.setItem('pf-music', on ? '1' : '0'); } catch {} }
+function musicLevel(v) { v = tunes ? v : 0; if (!ac || v === musicAt) return; musicAt = v; musicBus.gain.setTargetAtTime(v, ac.currentTime, .25); }
+const BEAT = 60 / 112, CHORD = [[48, 64, 67, 72], [45, 60, 64, 69], [41, 60, 65, 69], [43, 59, 62, 67], [48, 64, 67, 72], [40, 59, 64, 67], [41, 60, 65, 69], [43, 62, 65, 71]];
+const TUNE = [ // [eighth, midi note, length in eighths]
+  [[0, 76, 2], [3, 79, 1], [4, 76, 2], [6, 74, 2]], [[0, 72, 3], [4, 69, 2], [6, 72, 2]], [[0, 77, 2], [3, 76, 1], [4, 74, 2], [6, 72, 2]], [[0, 74, 4], [6, 67, 2]],
+  [[0, 76, 2], [3, 79, 1], [4, 84, 2], [6, 79, 2]], [[0, 76, 3], [4, 74, 2], [6, 71, 2]], [[0, 72, 2], [2, 74, 2], [4, 77, 2], [6, 76, 2]], [[0, 74, 5]],
+];
+function note(m, t, d, vol, type, bus) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.setTargetAtTime(vol * .45, t + .03, .08); g.gain.setTargetAtTime(0, t + d * .82, .025); o.connect(g).connect(bus); o.start(t); o.stop(t + d + .15); }
+function writeBar(n, t0, bus) {
+  const c = CHORD[n % 8], e = BEAT / 2, loud = n % 16 < 8;
+  for (const i of [0, 3, 4, 6]) note(c[0] - (i === 6 ? 0 : 12) + (i === 6 ? -5 : 0), t0 + i * e, e * .9, .13, 'triangle', bus);
+  for (let i = 0; i < 8; i++) if (i % 2 || !loud) note(c[1 + (i * 2 + (i >> 2)) % 3], t0 + i * e, e * .5, .022, 'square', bus);
+  if (loud) for (const [i, m, l] of TUNE[n % 8]) note(m, t0 + i * e, l * e, .042, 'square', bus);
+}
+function playAhead() { // schedules a little ahead, and skips time spent silent or in the background
+  if (!ac || ac.state !== 'running') return; const now = ac.currentTime; if (nextBar < now) nextBar = now + .05;
+  if (musicAt <= 0) { nextBar = now + .05; return; }
+  while (nextBar < now + .6) { writeBar(bar++, nextBar, musicBus); nextBar += BEAT * 4; }
+}
+let chantT = 9;
+function chant(dt, ex) { chantT -= dt * (1 + ex); if (chantT > 0) return; chantT = 13 + Math.random() * 10; [0, .3, .6, .75, .9, 1.2, 1.35, 1.5, 1.65, 2.1, 2.25].forEach(t => { hiss(1500, .07, .2, t); hiss(1100, .08, .16, t + .012); }); }
