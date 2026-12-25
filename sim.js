@@ -1,0 +1,366 @@
+// The match itself: movement, ball, computer players. No drawing in here.
+const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a = 1, b = 0) => b + Math.random() * (a - b);
+const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
+const HOME = [[.02, 0], [.24, 0], [.46, -.62], [.46, .62], [.68, 0]]; // keeper, back, wings, striker
+const RUN = 98, SPRINT = 138, GRAV = 420, FRIC = 1.05;
+const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
+
+// Player stats run 1 to 99. These values play exactly like the plain cup mode.
+const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
+const paceOf = p => 1 + (p.st.pace - 30) * .0027, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
+const holdOf = p => clamp(1 + (p.st.skill - 40) * .013, .7, 1.8), biteOf = p => clamp(1 + (p.st.tackle - 40) * .011, .75, 1.65);
+
+const blankInput = () => ({ x: 0, y: 0, sprint: false, pass: false, shoot: false, passHit: false, shootHit: false, shootUp: false });
+let G = null;
+
+function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
+  const team = (i, kit, skill, sq) => {
+    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human && !i, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5 };
+    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, hold: 0, seen: 0, clean: 0 }));
+    return t;
+  };
+  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: [0, 0, 0, 0, 0] } };
+  G.all = [...G.t[0].p, ...G.t[1].p];
+  kickoff(Math.random() < .5 ? 0 : 1);
+  return G;
+}
+function kickoff(ti) {
+  for (const t of G.t) t.p.forEach((p, n) => {
+    const x = Math.min(HOME[n][0], .4), y = HOME[n][1];
+    p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH * .42; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0;
+    if (n === 4 && t.i === ti) { p.x = CX - t.dir * 9; p.y = CY; }
+    if (n === 4 && t.i !== ti) { p.x = CX - t.dir * 62; p.y = CY; }
+  });
+  G.ball = { x: CX, y: CY, z: 0, vx: 0, vy: 0, vz: 0, roll: 0 };
+  G.owner = G.t[ti].p[4]; G.last = G.owner; G.target = null; G.charge = -1; G.buf = ''; G.trail = []; G.rocket = G.bend = 0; G.slow = 1;
+  G.ctrl = G.t[0].human ? (ti ? G.t[0].p[4] : G.owner) : null;
+  G.state = 'kick'; G.st = .75;
+}
+const ev = (n, ...a) => G.ev.push([n, ...a]);
+function puff(x, y, n, col, sp = 40, up = 60) { for (let i = 0; i < n && G.fx.length < 260; i++) G.fx.push({ x, y, z: 1, vx: rand(sp, -sp), vy: rand(sp, -sp), vz: rand(up), l: rand(.5, .25), c: col[i % col.length] }); }
+
+/* ---- kicks ---- */
+function release(p) { G.owner = null; G.last = p; p.cool = .28; p.hold = 0; p.act = 'kick'; p.at = .16; G.trail = []; G.rocket = 0; G.bend = 0; G.shot = 0; G.target = null; G.charge = -1; }
+const lane = (a, b, opp) => { // distance of the nearest opponent to the line a-b
+  const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy || 1; let m = 99;
+  for (const o of opp) { const u = clamp(((o.x - a.x) * dx + (o.y - a.y) * dy) / d2, 0, 1); if (u > .08) m = Math.min(m, hyp(a.x + dx * u - o.x, a.y + dy * u - o.y)); }
+  return m;
+};
+function passOption(p, ax, ay) {
+  const opp = G.t[1 - p.t.i].p; let best = null, bs = -9;
+  for (const m of p.t.p) {
+    if (m === p || m.act === 'down') continue;
+    const d = dist(p, m), c = ((m.x - p.x) * ax + (m.y - p.y) * ay) / (d || 1);
+    const s = c * 2 - Math.abs(d - 120) / 260 + Math.min(lane(p, m, opp), 24) / 50 - (m.gk ? .8 : 0);
+    if (c > .35 && s > bs) { bs = s; best = m; }
+  }
+  return best;
+}
+function pass(p, m, ax, ay) {
+  release(p); const b = G.ball; ev('pass');
+  if (!m) { b.vx = ax * 270; b.vy = ay * 270; b.vz = 20; p.fx = ax; p.fy = ay; return; }
+  const d0 = dist(b, m), t = .24 + d0 / 430, tx = clamp(m.x + m.vx * t * .7, L + 8, R - 8), ty = clamp(m.y + m.vy * t * .7, T + 8, B - 8);
+  const dx = tx - b.x, dy = ty - b.y, d = hyp(dx, dy) || 1; p.fx = dx / d; p.fy = dy / d;
+  if (lane(b, { x: tx, y: ty }, G.t[1 - p.t.i].p) < 11 && d > 80) { const f = .42 + d / 900; b.vz = GRAV * f / 2; b.vx = dx / f; b.vy = dy / f; }
+  else { const v = Math.min(430, d * FRIC / (1 - Math.exp(-FRIC * t))) * (1 + Math.max(0, p.st.skill - 40) * .003), e = Math.max(0, 40 - p.st.skill) * .005, a = Math.atan2(dy, dx) + rand(e, -e); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; }
+  G.target = m; G.targetT = 1.3;
+  if (p.t.human) setCtrl(m);
+}
+function shoot(p, ch, aimY, err) {
+  const b = G.ball, t = p.t, [lo, hi] = sweet(p), perfect = ch >= lo && ch <= hi, pw = 1 + (p.st.shot - 40) * .002;
+  release(p); G.shot = 1; G.rocket = perfect ? 1 : 0; G.shotId = Math.random();
+  for (const q of G.all) q.seen = 0;
+  const v = (perfect ? 500 : 265 + Math.min(ch, 1) * 160) * pw;
+  let dx = t.goalX + t.dir * 8 - b.x, dy = CY + aimY - b.y;
+  if (aimY === null) { dx = p.fx; dy = p.fy; }
+  const a = Math.atan2(dy, dx) + (perfect ? 0 : rand(err, -err));
+  b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = ch > 1 ? 150 : 24 + ch * 62;
+  p.fx = Math.cos(a); p.fy = Math.sin(a);
+  if (aimY !== null) G.rec.shots[t.i]++;
+  if (t.human) G.bend = .5;
+  ev(perfect ? 'rocket' : 'kick', ch); if (perfect) G.shake = 5; if (perfect) G.stop = .05;
+  puff(p.x, p.y, perfect ? 14 : 6, ['#68c65a', '#3f8f40', '#7a5a3a']);
+  G.excite = Math.min(1, G.excite + .3);
+}
+function take(p) {
+  const b = G.ball; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
+  b.vx = b.vy = b.vz = 0; for (const q of G.all) q.contact = 0;
+  p.tx = p.t.dir; p.ty = 0; p.gx = 0;
+  if (p.gk) p.hold = 0;
+  if (p.t.human) setCtrl(p); else if (G.t[0].human) autoSwitch(true);
+  ev('trap');
+}
+function slide(p) {
+  if (p.act && p.act !== 'kick') return;
+  let dx = p.wx, dy = p.wy; const b = G.ball, d = dist(p, b);
+  if (d < 46 && d > 0) { dx = (b.x + (G.owner ? G.owner.vx * .15 : b.vx * .1)) - p.x; dy = (b.y + (G.owner ? G.owner.vy * .15 : b.vy * .1)) - p.y; } // gentle homing
+  const m = hyp(dx, dy); if (m > .1) { p.fx = dx / m; p.fy = dy / m; }
+  p.act = 'slide'; p.at = .36; const v = 225 * paceOf(p); p.vx = p.fx * v; p.vy = p.fy * v; p.hit = 0; ev('slide'); puff(p.x, p.y, 5, ['#3f8f40', '#7a5a3a'], 30, 40);
+}
+const knock = (p, vx, vy) => { p.act = 'down'; p.at = .75; p.vx = vx; p.vy = vy; p.wind = 0; if (G.ctrl === p) G.charge = -1; };
+
+/* ---- who you control ---- */
+function setCtrl(p) { if (G.ctrl !== p) { G.ctrl = p; G.charge = -1; G.swT = 0; } }
+function autoSwitch(force) {
+  if (!G.t[0].human) return; const goal = { x: L, y: CY }, b = G.ball;
+  const cost = p => dist(p, b) + (dist(p, goal) > dist(b, goal) ? 28 : 0) + (p.act === 'down' ? 200 : 0);
+  let best = null, m = 1e9; for (const p of G.t[0].p) if (!p.gk && cost(p) < m) { m = cost(p); best = p; }
+  const c = G.ctrl; if (!c || c.gk || cost(c) > m + (force ? 14 : 70)) setCtrl(best);
+}
+function manualSwitch() {
+  const b = G.ball, l = G.t[0].p.filter(p => !p.gk && p !== G.ctrl && p.act !== 'down').sort((a, c) => dist(a, b) - dist(c, b));
+  if (l[0]) { setCtrl(l[0]); G.swT = 1.2; ev('switch'); }
+}
+function control(p, inp, dt) {
+  const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
+  const ax = m > .2 ? ix / hyp(ix, iy) : p.fx, ay = m > .2 ? iy / hyp(ix, iy) : p.fy;
+  const spr = inp.sprint && p.stam > .02 && m > .2 && !p.gk; p.stam = clamp(p.stam + (spr ? -dt / 2.6 : dt / 3.2), 0, 1);
+  const sp = (spr ? SPRINT : RUN) * (has ? .93 : 1) * (G.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p));
+  if (G.target === p && G.targetT > .15) { const q = meet(p); go(p, q.x, q.y, SPRINT); if (dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
+  else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
+  else { p.wx = ix * sp; p.wy = iy * sp; }
+  if (inp.passHit || inp.shootHit) { G.buf = inp.passHit ? 'pass' : 'shoot'; G.bufT = .3; }
+  if (has) {
+    if (G.buf === 'pass') { G.buf = ''; pass(p, passOption(p, ax, ay), ax, ay); return; }
+    if (G.buf === 'shoot') { G.buf = ''; G.charge = p.clean > .12 ? 0 : .3; if (!inp.shoot) { fire(p, .5, ax, ay, iy); return; } }
+    if (G.charge >= 0) { G.charge += dt / CHARGE; if (!inp.shoot || G.charge > 1.12) fire(p, G.charge, ax, ay, iy); }
+    else if (p.gk && p.hold > 3) pass(p, bestPass(p), p.t.dir, 0);
+  } else {
+    G.charge = -1;
+    if (G.target === p) { if (inp.shoot && G.buf === 'shoot') G.bufT = .3; return; }
+    if (G.buf === 'pass') { G.buf = ''; manualSwitch(); }
+    else if (G.buf === 'shoot') { G.buf = ''; slide(p); }
+  }
+}
+function fire(p, ch, ax, ay, iy) {
+  const away = ax * p.t.dir < -.35, far = Math.abs(p.t.goalX - p.x) > 400;
+  p.fx = ax; p.fy = ay; ch = Math.max(ch, .12);
+  shoot(p, ch, away || far ? null : iy * GH * .84, ch > 1 ? .14 : .035);
+}
+
+/* ---- computer players ---- */
+function go(p, x, y, sp) { const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy), s = Math.min(sp, d * 7); if (d < 1.5) p.wx = p.wy = 0; else { p.wx = dx / d * s; p.wy = dy / d * s; } }
+function meet(p, sp = SPRINT) { // where can p first reach the ball
+  const b = G.ball; let x = b.x, y = b.y, vx = b.vx, vy = b.vy, z = b.z, vz = b.vz; const s = .07;
+  for (let t = 0; t < 1.5; t += s) {
+    if (z < 15 && hyp(x - p.x, y - p.y) < sp * t + 7) return { x, y, t };
+    const k = z > 0 ? .99 : Math.exp(-FRIC * s); vx *= k; vy *= k; x += vx * s; y += vy * s; vz -= GRAV * s; z = Math.max(0, z + vz * s);
+    if (x < L + 4 || x > R - 4) { vx *= -.7; x = clamp(x, L + 4, R - 4); } if (y < T + 4 || y > B - 4) { vy *= -.7; y = clamp(y, T + 4, B - 4); }
+  }
+  return { x, y, t: 1.5 + hyp(x - p.x, y - p.y) / sp };
+}
+function bestPass(p) {
+  const opp = G.t[1 - p.t.i].p; let best = null, bs = -9;
+  for (const m of p.t.p) if (m !== p && !m.gk && m.act !== 'down') {
+    const d = dist(p, m), open = Math.min(...opp.map(o => dist(o, m))), s = (m.x - p.x) * p.t.dir / 150 + Math.min(open, 60) / 45 + Math.min(lane(p, m, opp), 26) / 26 - Math.abs(d - 110) / 160;
+    if (s > bs) { bs = s; best = m; best.ps = s; }
+  }
+  return best;
+}
+function onBall(p, dt) {
+  const t = p.t, opp = G.t[1 - t.i].p, sk = t.skill, gd = hyp(t.goalX - p.x, CY - p.y), near = Math.min(...opp.filter(o => o.act !== 'down').map(o => dist(o, p)), 200);
+  if (p.gk) { p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; if (p.hold > .9) pass(p, bestPass(p), t.dir, 0); return; }
+  if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)); shoot(p, Math.random() < sk * .16 ? .8 : rand(.62, .25), side * GH * rand(.86, .5), .15 - sk * .1); } return; }
+  p.think -= dt;
+  if (p.think <= 0) {
+    p.think = rand(.2, .1) + (1 - sk) * .16;
+    const open = lane(p, { x: t.goalX, y: CY }, opp.slice(1)) > 10, ang = Math.abs(p.y - CY) < 30 + Math.abs(t.goalX - p.x) * 1.4;
+    if (ang && (gd < 85 || (gd < 175 && open && Math.random() < .2 + sk * .3))) { p.wind = .24 - sk * .1; return; }
+    const m = bestPass(p);
+    if (m && ((near < 26 && Math.random() < .3 + sk * .5) || (m.ps > 1.9 && Math.random() < .12 + sk * .25))) { pass(p, m, 0, 0); return; }
+    let bs = -99; const base = Math.atan2(CY - p.y, t.goalX - p.x);
+    for (let i = -4; i <= 4; i++) {
+      const a = base + i * .42, x = p.x + Math.cos(a) * 34, y = p.y + Math.sin(a) * 34; let s = Math.cos(a - base) * 1.5 + rand(.25);
+      for (const o of opp) if (o.act !== 'down') { const d = hyp(o.x - x, o.y - y); if (d < 46) s -= (46 - d) / 20; }
+      if (x < L + 8 || x > R - 8 || y < T + 12 || y > B - 12) s -= 2;
+      if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
+    }
+  }
+  const sp = (near < 60 && p.stam > .2 ? 118 : 93) * (.84 + sk * .16) * paceOf(p); p.stam = clamp(p.stam + (sp > 100 ? -dt / 3 : dt / 3), 0, 1);
+  p.wx = p.tx * sp; p.wy = p.ty * sp;
+}
+function keeper(p, dt) {
+  const t = p.t, b = G.ball, sk = t.human ? t.gkSkill : t.skill, bx = Math.abs(b.x - t.ownX), own = G.owner;
+  if (G.shot && !own && b.vx * t.dir < -90) {
+    const tt = (p.x - b.x) / b.vx, py = b.y + b.vy * tt; p.seen += dt;
+    if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .1) {
+      const dy = py - p.y;
+      if (Math.abs(dy) > 8 && tt < .4) { p.act = 'dive'; p.at = .55; p.fy = Math.sign(dy); p.fx = 0; p.vx = 0; p.vy = clamp(dy / Math.max(tt, .08), -(135 + sk * 75), 135 + sk * 75); return; }
+      go(p, p.x, py, 85 + sk * 40); return;
+    }
+  }
+  const inBox = dist(b, { x: t.ownX, y: CY }) < 78;
+  if (!own && inBox && hyp(b.vx, b.vy) < 230) { const q = meet(p, 110), rival = Math.min(...G.t[1 - t.i].p.map(o => meet(o).t)); if (q.t < rival + .1) { go(p, q.x, q.y, 118); return; } }
+  if (own && own.t !== t && dist(own, { x: t.ownX, y: CY }) < 58) { go(p, b.x, b.y, 88 + sk * 25); return; }
+  const off = 9 + clamp(bx * .07, 0, 20), u = off / Math.max(bx, off);
+  go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22), -30, 30), 92);
+}
+function think(t, dt) {
+  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = t.human ? 1 : .84 + t.skill * .16;
+  const free = t.p.filter(p => !p.gk && p !== G.ctrl && !busy(p));
+  let chase = null, m = 1e9;
+  if (!own) { for (const p of t.p) if (!p.gk && !busy(p)) { const q = G.target === p ? -1 : meet(p).t; if (q < m) { m = q; chase = p; } } }
+  else if (!us && !own.gk) {
+    const aim = { x: b.x - t.dir * 8, y: b.y }; for (const p of free) { const d = dist(p, aim); if (d < m) { m = d; chase = p; } }
+    if (t.human && G.ctrl && dist(G.ctrl, b) < 85) chase = null;
+  }
+  const bu = (b.x - t.ownX) * t.dir / PW, bv = (b.y - CY) / (PH / 2), taken = new Set();
+  for (const p of free) {
+    if (p === own) { onBall(p, dt); continue; }
+    p.stam = Math.min(1, p.stam + dt / 4);
+    if (p === chase) {
+      if (!own) { const q = meet(p); go(p, q.x, q.y, 128 * spd * paceOf(p)); }
+      else {
+        const lead = .12 + t.skill * .12; go(p, b.x + own.vx * lead - t.dir * 3, b.y + own.vy * lead, (t.human ? 92 : 104) * spd * paceOf(p));
+        if (!t.human && dist(p, b) < 26 && p.cool <= 0 && Math.random() < dt * (.25 + t.skill * .9)) { slide(p); p.cool = 1.2; }
+      }
+      continue;
+    }
+    const h = HOME[p.n]; let x, y;
+    if (us || (!own && G.last && G.last.t === t)) { // get open
+      p.think -= dt;
+      if (p.think <= 0 || !p.gx) {
+        p.think = rand(.5, .3); let bs = -99;
+        const hx = clamp(h[0] + (bu - .4) * .75 + .1, .14, .9), hy = h[1] * .85 + bv * .12;
+        for (let i = 0; i < 7; i++) {
+          const cx = clamp(t.ownX + t.dir * (hx * PW + rand(55, -55)), L + 22, R - 22), cy = clamp(CY + hy * PH / 2 + rand(50, -50), T + 18, B - 18), c = { x: cx, y: cy };
+          const s = Math.min(...opp.map(o => dist(o, c)), 55) / 30 + Math.min(lane(b, c, opp), 24) / 20 - hyp(cx - p.x, cy - p.y) / 130 - (dist(c, b) < 55 ? 1.5 : 0);
+          if (s > bs) { bs = s; p.gx = cx; p.gy = cy; }
+        }
+      }
+      x = p.gx; y = p.gy;
+    } else {
+      x = t.ownX + t.dir * PW * clamp(h[0] * .7 + (bu - .5) * .55 + .06, .07, .72); y = CY + (h[1] * .55 + bv * .4) * PH / 2;
+      if (own && !own.gk) { // pick up a runner, goal side
+        let k = null, km = 120; for (const o of opp) if (!o.gk && o !== own && !taken.has(o)) { const d = hyp(o.x - x, o.y - y); if (d < km) { km = d; k = o; } }
+        if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .35 + t.skill * .35; x = x * (1 - w) + (k.x + gx / d * 24) * w; y = y * (1 - w) + (k.y + gy / d * 24) * w; }
+      }
+    }
+    const d = hyp(x - p.x, y - p.y); go(p, x, y, (d > 70 ? 116 : 84) * spd * paceOf(p));
+  }
+  const k = t.p[0]; if (!busy(k)) { if (own === k && !(t.human)) onBall(k, dt); else if (own !== k) keeper(k, dt); }
+}
+const busy = p => p.act === 'slide' || p.act === 'down' || p.act === 'dive' || p.act === 'rise';
+
+/* ---- one tick ---- */
+function tick(dt, inp) {
+  G.excite = Math.max(0, G.excite - dt * .25); G.shake = Math.max(0, G.shake - dt * 14); G.net[0] = Math.max(0, G.net[0] - dt * 1.3); G.net[1] = Math.max(0, G.net[1] - dt * 1.3);
+  if (G.stop > 0) { G.stop -= dt; return; }
+  dt *= G.slow;
+  for (const f of G.fx) { f.l -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vz -= (f.conf ? 50 : 260) * dt; if (f.conf) { f.vx *= .985; f.vz = Math.max(f.vz, -28); } f.z += f.vz * dt; if (f.z < 0) { f.z = 0; f.vx = f.vy = 0; } }
+  G.fx = G.fx.filter(f => f.l > 0);
+  const b = G.ball;
+  if (G.state === 'kick') { G.st -= dt; if (G.st <= 0) { G.state = 'play'; ev('whistle', 1); } return; }
+  G.bufT -= dt; if (G.bufT <= 0) G.buf = ''; G.targetT -= dt; if (G.targetT <= 0) G.target = null; G.swT -= dt;
+  const live = G.state === 'play';
+  if (live) {
+    if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1.4; ev('end'); } } }
+    if (G.ctrl && !G.owner && !G.target && G.swT <= 0) autoSwitch(false);
+    if (G.ctrl && G.owner && G.owner.t.i && G.swT <= 0) autoSwitch(false);
+    think(G.t[0], dt); think(G.t[1], dt);
+    if (G.ctrl) { if (!busy(G.ctrl)) control(G.ctrl, inp, dt); else { G.ctrl.stam = Math.min(1, G.ctrl.stam + dt / 3.2); if (inp.passHit && !(G.owner && G.owner.t.human)) manualSwitch(); } }
+  } else {
+    G.st -= dt;
+    for (const p of G.all) { p.wx = p.wy = 0; const s = G.scorer; if (G.state === 'goal' && s && p.t === s.t && !p.gk && !busy(p)) { if (p === s) go(p, s.t.goalX - s.t.dir * 40, s.y < CY ? T + 22 : B - 22, 120); else go(p, s.x + (p.n - 2.5) * 14, s.y + (p.n % 2 ? 13 : -13), 110); } }
+    if (G.state === 'goal') { if (G.st < 2.5) G.slow = 1; if (G.st <= 0) { if (G.golden || G.clock <= 0) { G.state = 'end'; G.st = .1; ev('end'); } else kickoff(G.conceded); return; } }
+    else if (G.st <= 0 && !G.done) { G.done = true; ev('done'); }
+  }
+  move(dt); ballTick(dt, inp, live);
+  const g = Math.min(Math.abs(G.ball.x - L), Math.abs(G.ball.x - R)); if (live && g < 130) G.excite = Math.max(G.excite, .35 * (1 - g / 130));
+}
+function move(dt) {
+  for (const p of G.all) {
+    p.cool -= dt; if (p.at > 0) { p.at -= dt; if (p.at <= 0) { if (p.act === 'slide' || p.act === 'dive') { p.act = 'rise'; p.at = p.gk ? .2 : p.hit ? .08 : .3; } else p.act = ''; } }
+    if (G.owner === p) { p.hold += dt; p.clean += dt; } else p.clean = 0;
+    if (busy(p)) { const k = Math.exp(-(p.act === 'slide' ? 2.2 : p.act === 'dive' ? 1.6 : 7) * dt); p.vx *= k; p.vy *= k; }
+    else {
+      const k = 1 - Math.exp(-15 * dt); p.vx += (p.wx - p.vx) * k; p.vy += (p.wy - p.vy) * k;
+      const w = hyp(p.wx, p.wy);
+      if (w > 12 && p.act !== 'kick') { const q = 1 - Math.exp(-20 * dt); p.fx += (p.wx / w - p.fx) * q; p.fy += (p.wy / w - p.fy) * q; const f = hyp(p.fx, p.fy); if (f > .05) { p.fx /= f; p.fy /= f; } else { p.fx = p.wx / w; p.fy = p.wy / w; } }
+      else if (G.owner !== p && w <= 12 && !p.act) { const d = dist(p, G.ball) || 1; p.fx = (G.ball.x - p.x) / d; p.fy = (G.ball.y - p.y) / d; }
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.step += hyp(p.vx, p.vy) * dt / 9;
+    if (!busy(p) && hyp(p.vx, p.vy) > 112 && Math.random() < dt * 9) puff(p.x - p.fx * 4, p.y, 1, ['#8fd67e', '#3f8f40'], 10, 26);
+  }
+  const a = G.all; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const dx = a[j].x - a[i].x, dy = a[j].y - a[i].y, d = hyp(dx, dy); if (d < 10 && d > 0 && !busy(a[i]) && !busy(a[j])) { const o = (10 - d) / 2 * .4; a[i].x -= dx / d * o; a[i].y -= dy / d * o; a[j].x += dx / d * o; a[j].y += dy / d * o; } }
+  for (const p of a) { p.x = clamp(p.x, L + 4, R - 4); p.y = clamp(p.y, T + 6, B - 2); }
+}
+function ballTick(dt, inp, live) {
+  const b = G.ball, o = G.owner;
+  if (o) {
+    const run = hyp(o.vx, o.vy), r = o.gk ? 6 : 7.5 + run / 45, tx = o.x + o.fx * r, ty = o.y + o.fy * r * .85 + 1, k = 1 - Math.exp(-22 * dt), px = b.x, py = b.y;
+    b.x += (tx - b.x) * k; b.y += (ty - b.y) * k; b.z = o.gk ? 7 : Math.max(0, b.z - 90 * dt); b.roll += hyp(b.x - px, b.y - py);
+    if (Math.abs(b.y - CY) > GH - 3) b.x = clamp(b.x, L + 3, R - 3); b.y = clamp(b.y, T + 3, B - 3);
+    if (!live) return;
+    if (!o.gk) for (const p of G.t[1 - o.t.i].p) { // challenges
+      const d = dist(p, b);
+      if (p.act === 'slide' && d < 13 * (.6 + .4 * biteOf(p)) && !p.hit) {
+        if (p.t.human) G.rec.slides++;
+        p.hit = 1; G.owner = null; G.last = p; G.charge = -1; b.vx = p.fx * 150 + rand(30, -30); b.vy = p.fy * 150 + rand(30, -30); b.vz = 30; o.cool = .6; p.cool = 0; p.at = Math.min(p.at, .12);
+        knock(o, p.vx * .5, p.vy * .5); G.shake = 3; G.stop = .04; ev('tackle'); puff(b.x, b.y, 10, ['#68c65a', '#fff8ea', '#7a5a3a'], 60, 80); autoSwitch(true); return;
+      }
+      if (!busy(p) && p.cool <= 0 && d < (p.gk ? 11 : 9)) {
+        p.contact += dt; const need = p.gk ? .06 : p === G.ctrl ? .1 : p.t.human ? .34 : .4 - p.t.skill * .22;
+        if (p.contact > need * holdOf(o) / biteOf(p) && o.clean > .25) { o.cool = .5; o.act = 'rise'; o.at = .22; G.charge = -1; ev('tackle'); puff(b.x, b.y, 5, ['#68c65a', '#7a5a3a']); take(p); return; }
+      } else p.contact = Math.max(0, p.contact - dt * 2);
+    }
+    if (G.state === 'play') goalCheck();
+    return;
+  }
+  // loose ball
+  if (G.bend > 0 && inp) { G.bend -= dt; const v = hyp(b.vx, b.vy) || 1, nx = -b.vy / v, ny = b.vx / v, c = inp.x * nx + inp.y * ny; b.vx += nx * c * 430 * dt; b.vy += ny * c * 430 * dt; }
+  const k = Math.exp(-(b.z > 0 ? .15 : FRIC) * dt); b.vx *= k; b.vy *= k; b.x += b.vx * dt; b.y += b.vy * dt; b.roll += hyp(b.vx, b.vy) * dt;
+  b.vz -= GRAV * dt; b.z += b.vz * dt; if (b.z < 0) { b.z = 0; b.vz = b.vz < -50 ? -b.vz * .5 : 0; }
+  walls();
+  if (!live) return;
+  goalCheck(); if (G.state !== 'play') return;
+  const sp = hyp(b.vx, b.vy);
+  for (const p of G.all) {
+    if (p.cool > 0 || p.act === 'down' || p.act === 'rise') continue; const d = dist(p, b);
+    if (p.gk) {
+      if (d < (p.act === 'dive' ? 13 : 11) && b.z < 25) {
+        if (!G.shot || sp < 150) { take(p); return; }
+        if (p.beat === G.shotId) continue;
+        const sk = p.t.human ? p.t.gkSkill : p.t.skill;
+        if (Math.random() > (G.rocket ? .48 : .84) + sk * .12) { p.beat = G.shotId; continue; }
+        G.rec.saves[p.t.i]++; G.excite = Math.min(1, G.excite + .4);
+        if (sp < 300 && !G.rocket) { p.act = ''; p.at = 0; take(p); ev('save'); return; }
+        b.vx = p.t.dir * rand(150, 70); b.vy = (Math.sign(b.y - CY) || 1) * rand(190, 90); b.vz = 60; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .5; G.shake = 3; G.stop = .04; ev('save'); puff(b.x, b.y, 8, ['#fff8ea']); return;
+      }
+      continue;
+    }
+    if (p.act === 'slide') { if (d < 12 && b.z < 10 && !p.hit) { p.hit = 1; b.vx = p.fx * 190; b.vy = p.fy * 190; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .05; ev('pass'); } continue; }
+    const mine = G.target === p, reach = mine ? 13 : p === G.ctrl ? 11 : 8;
+    if (d < reach && b.z < 16) {
+      if (G.shot && sp > 215 && G.last !== p) { // block
+        if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); b.vx *= .8; b.vy *= .8; G.shake = 4; ev('tackle'); p.cool = 1; continue; }
+        const a = Math.atan2(b.y - p.y, b.x - p.x) + rand(.6, -.6); b.vx = Math.cos(a) * sp * .4; b.vy = Math.sin(a) * sp * .4; b.vz = 50; G.shot = 0; G.bend = 0; G.last = p; p.cool = .15; ev('wall', .7); return;
+      }
+      take(p); return;
+    }
+  }
+}
+function walls() {
+  const b = G.ball, r = 3, bounce = v => { if (v > 60) { ev('wall', clamp(v / 400, .15, 1)); puff(b.x, b.y, v > 220 ? 6 : 2, ['#fff8ea', '#d8433b'], 40, 50);  } if (G.shot && v > 60) { G.shot = 0; G.rocket = 0; G.bend = 0; } };
+  if (b.y < T + r && b.vy < 0) { bounce(-b.vy); b.y = T + r; b.vy *= -.74; } if (b.y > B - r && b.vy > 0) { bounce(b.vy); b.y = B - r; b.vy *= -.74; }
+  for (const [gx, d] of [[L, 1], [R, -1]]) {
+    const depth = (b.x - gx) * d, inMouth = Math.abs(b.y - CY) < GH;
+    if (depth < -3) { // inside the net
+      if (depth < -GD + 4) { b.x = gx - d * (GD - 4); b.vx *= -.15; b.vy *= .4; } if (Math.abs(b.y - CY) > GH - 4) { b.y = CY + Math.sign(b.y - CY) * (GH - 4); b.vy *= -.2; }
+      if (b.z > GZ - 4) { b.z = GZ - 4; b.vz = Math.min(0, b.vz); } b.vx *= .985; b.vy *= .985; continue;
+    }
+    for (const py of [CY - GH, CY + GH]) { // posts
+      const dx = b.x - gx, dy = b.y - py, q = hyp(dx, dy); if (q < 5.5 && b.z < GZ && q > 0) { const nx = dx / q, ny = dy / q, vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 1.7 * vn * nx; b.vy -= 1.7 * vn * ny; b.x = gx + nx * 5.6; b.y = py + ny * 5.6; if (vn < -50) { ev('post'); G.shake = 4; G.excite = Math.min(1, G.excite + .4); puff(b.x, b.y, 6, ['#fff']); } } }
+    }
+    if ((b.x - gx) * d < r && b.vx * d < 0 && !(inMouth && b.z < GZ - 2)) { if (inMouth && b.z < GZ + 5) { ev('post'); G.shake = 4; G.excite = 1; } bounce(-b.vx * d); b.x = gx + d * r; b.vx *= -.74; }
+  }
+}
+function goalCheck() {
+  const b = G.ball; let ti = -1; if (Math.abs(b.y - CY) < GH && b.z < GZ) { if (b.x > R + 4) ti = 0; if (b.x < L - 4) ti = 1; }
+  if (ti < 0) return;
+  const o = G.owner, by = G.last, own = by.t.i !== ti; if (o) { b.vx = o.t.dir * 90; b.vy = 0; G.owner = null; o.cool = 1; }
+  G.t[ti].score++; if (!ti) { if (G.rocket) G.rec.rockets++; if (G.rec.first < 0) G.rec.first = G.golden ? 0 : G.clock; if (!own) G.rec.by[by.n]++; } G.conceded = 1 - ti; G.state = 'goal'; G.st = 2.9; G.slow = .3; G.stop = .09; G.shake = 9; G.net[ti ? 0 : 1] = 1; G.excite = 1; G.charge = -1; G.target = null;
+  G.scorer = own ? G.t[ti].p.slice(1).sort((p, q) => dist(p, b) - dist(q, b))[0] : by; G.cheer = ti;
+  const k = G.t[ti].kit; for (let i = 0; i < 130; i++) G.fx.push({ x: b.x + rand(110, -110), y: b.y + rand(80, -80), z: rand(90, 20), vx: rand(60, -60), vy: rand(24, -24), vz: rand(80), l: rand(2.8, 1), c: [k.a, k.b, '#fff8ea', '#ffd02e'][i % 4], conf: 1 });
+  ev('goal', ti, own);
+}
