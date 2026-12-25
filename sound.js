@@ -36,6 +36,9 @@ const SFX = {
   save() { tone(200, 80, .1, .4, 'triangle'); hiss(700, .3, .5); },
   whistle(n = 1) { for (let i = 0; i < n; i++) { const d = i === n - 1 ? .45 : .16; tone(2150, 2100, d, .1, 'square', i * .24); tone(2260, 2230, d, .08, 'square', i * .24); } },
   goal(us) { hiss(700, 2.4, us ? 1.6 : .7); (us ? [523, 659, 784, 1047, 784, 1047] : [330, 294, 247]).forEach((f, i) => tone(f, f, .15, .13, 'square', .12 + i * .1)); },
+  train() { tone(440, 660, .07, .12); tone(660, 880, .09, .12, 'square', .07); },
+  great() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .1, .13, 'square', i * .06)); },
+  build() { for (let i = 0; i < 3; i++) { tone(160, 70, .07, .4, 'square', i * .11); hiss(1500, .05, .4, i * .11); } tone(523, 1047, .2, .12, 'square', .36); },
   ui() { tone(520, 780, .06, .12, 'square'); },
   cup() { [523, 523, 523, 698, 880, 784, 698, 880, 1047].forEach((f, i) => tone(f, f, .17, .14, 'square', i * .14)); },
 };

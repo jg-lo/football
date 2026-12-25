@@ -107,11 +107,11 @@ function paint({ kit, skin, hair, style }, dir, pose) {
   rx.translate(w / 2, h / 2); rx.rotate(dir === 'd' ? Math.PI / 2 : -Math.PI / 2); rx.drawImage(c, -w / 2, -h / 2);
   return r;
 }
-let lookId = 0;
-const newLook = kit => ({ id: ++lookId + ':', kit, skin: SKIN[Math.random() * SKIN.length | 0], hair: HAIR[Math.random() * HAIR.length | 0], style: Math.random() * 4 | 0 });
+const makeLook = (kit, s, hr, style) => ({ id: [kit.a, kit.b, kit.pat, s, hr, style, ''].join(), kit, skin: SKIN[s], hair: HAIR[hr], style });
+const newLook = kit => makeLook(kit, Math.random() * SKIN.length | 0, Math.random() * HAIR.length | 0, Math.random() * 4 | 0);
 
 /* ---- tiny lettering for the boards ---- */
-const FONT = { A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', ' ': '00000', '5': '74616' };
+const FONT = { A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', I: '72227', K: '55655', L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', ' ': '00000', '5': '74616', J: '11152', Q: '25563', X: '55255', Z: '71247', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 6: '74757', 7: '71122', 8: '75757', 9: '75717', '+': '02720', '-': '00700', '!': '22202' };
 function tiny(x, str, px, py, col) {
   x.fillStyle = col;
   for (const ch of str) { [...FONT[ch]].forEach((d, r) => { for (let b = 0; b < 3; b++) if (d & (4 >> b)) x.fillRect(px + b, py + r, 1, 1); }); px += 4; }

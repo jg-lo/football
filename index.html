@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pocket Fives</title>
-<meta name="claude:search" content="A top-down pixel art football (soccer) arcade game, five players a side in a walled cage with a noisy crowd. The player picks a team and plays 90-second matches through a three-round cup, passing, shooting, curling shots and slide tackling with keyboard, gamepad or touch. In the spirit of Sensible Soccer and other retro arcade football games.">
+<meta name="claude:search" content="A top-down pixel art football (soccer) arcade game, five players a side in a walled cage with a noisy crowd. The player picks a team and plays 90-second matches in a quick three-round cup or a club mode, training named players, upgrading buildings, signing talent and climbing five leagues, passing, shooting, curling shots and slide tackling with keyboard, gamepad or touch. In the spirit of Sensible Soccer and other retro arcade football games, with light management in the spirit of Kairosoft.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -26,11 +26,11 @@
 <main id="menu">
   <section id="home">
     <h1>Pocket Fives</h1>
-    <p class="lead">Five a side, walls all round, 90 seconds a match. Win three to lift the cup.</p>
+    <p class="lead">Five a side, walls all round, 90 seconds a match. Build a club from the park to the world title, or play a quick cup.</p>
     <div id="teams" role="radiogroup" aria-label="Your team"></div>
     <div class="row">
-      <div id="levels" role="radiogroup" aria-label="Difficulty"></div>
-      <button id="play" class="go">Kick off</button>
+      <button id="goClub" class="go">Start a club</button>
+      <div class="quick"><div id="levels" role="radiogroup" aria-label="Quick cup difficulty"></div><button id="play">Quick cup</button></div>
     </div>
     <div id="keys">
       <p><kbd>WASD</kbd> or <kbd>Arrows</kbd> move</p>
@@ -40,6 +40,14 @@
     </div>
     <p id="keysTouch">Left thumb moves, push it all the way to sprint. Right thumb passes and shoots.</p>
     <p class="tip">Let go of a shot in the white band for a screamer, then steer to bend it.</p>
+  </section>
+  <section id="club" hidden>
+    <header><h2 id="cname"></h2><p id="cdiv"></p><p id="stars" role="img"></p><p class="purse"><b id="coins" class="coin"></b><span><b id="fans"></b> fans</span></p></header>
+    <canvas id="scene" aria-label="Your club ground"></canvas>
+    <div class="fixture"><p><span id="next"></span><small id="spon"></small></p><button id="nextPlay" class="go">Play</button></div>
+    <div id="tabs" role="tablist"><button role="tab" data-t="squad">Squad</button><button role="tab" data-t="build">Build</button><button role="tab" data-t="sign">Sign</button></div>
+    <div id="cbody"></div>
+    <footer><button id="clubMenu">Main menu</button><button id="clubReset">Start over</button></footer>
   </section>
   <section id="panel" hidden>
     <h2 id="pt"></h2>
@@ -53,5 +61,6 @@
 <script src="sound.js"></script>
 <script src="sim.js"></script>
 <script src="main.js"></script>
+<script src="club.js"></script>
 </body>
 </html>

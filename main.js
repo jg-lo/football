@@ -107,10 +107,11 @@ function draw(time) {
   if (c && G.state !== 'goal' && G.state !== 'end') {
     const x = snap(c.rx), y = snap(c.ry) - 27 + (Math.sin(time * 7) > 0 ? 1 : 0);
     if (G.charge >= 0) {
-      const w = 26, u = Math.min(1, G.charge / 1.12), a = SWEET[0] / 1.12, z = SWEET[1] / 1.12, hot = G.charge >= SWEET[0] && G.charge <= SWEET[1];
+      const w = 26, u = Math.min(1, G.charge / 1.12), [lo, hi] = sweet(c), a = lo / 1.12, z = hi / 1.12, hot = G.charge >= lo && G.charge <= hi;
       cx.fillStyle = INK; cx.fillRect(x - 14, y - 1, w + 2, 6); cx.fillStyle = '#6b4a80'; cx.fillRect(x - 13, y, w, 4); cx.fillStyle = '#fff'; cx.fillRect(x - 13 + Math.round(a * w), y, Math.round((z - a) * w), 4);
       cx.fillStyle = hot ? '#ffd02e' : '#ff4d4d'; cx.fillRect(x - 13, y + 1, Math.round(u * w), 2);
     } else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = '#ff4d4d'; cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
+    if (c.name && G.charge < 0) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
     if (c.stam < .98) { cx.fillStyle = INK; cx.fillRect(x - 7, snap(c.ry) + 5, 15, 4); cx.fillStyle = c.stam < .25 ? '#ff4d4d' : '#8ff0ff'; cx.fillRect(x - 6, snap(c.ry) + 6, Math.round(13 * c.stam), 2); }
   }
 }
@@ -140,30 +141,36 @@ const clash = (a, b) => a === b || TB[a].g === TB[b].g;
 function big(t, small = '', hold = 1.1) { const e = $('big'); e.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; e.append(s); } e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); bigT = hold; }
 function startDemo() { const a = pick; let b = 0; while (clash(a, b)) b++; buildGround(TB[a], TB[b]); newMatch(TB[a], TB[b], .7, .6, false); G.demo = true; }
 function startMatch() {
-  const o = run.opp[run.round]; buildGround(TB[run.team], TB[o]);
-  newMatch(TB[run.team], TB[o], .55, clamp([.12, .36, .62][run.level] + run.round * .17, 0, 1), true);
+  begin({ a: run.team, b: run.opp[run.round], title: ROUNDS[run.round], small: '' }, .55, clamp([.12, .36, .62][run.level] + run.round * .17, 0, 1));
   G.t[0].gkSkill = [.95, .7, .45][run.level];
-  [run.team, o].forEach((t, i) => { $('c' + i).style.background = TB[t].a; $('n' + i).textContent = TB[t].tag; });
-  setMode('play'); camReset(); big(ROUNDS[run.round], TB[run.team].name + ' v ' + TB[o].name, 1.3); hud();
+}
+let M = null; // the match on screen: { a, b, title, small, club }
+function begin(m, s0, s1, sq0, sq1) {
+  M = m; buildGround(TB[m.a], TB[m.b]); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
+  [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = TB[t].a; $('n' + i).textContent = TB[t].tag; });
+  setMode('play'); camReset(); big(m.title, m.small || TB[m.a].name + ' v ' + TB[m.b].name, m.small ? 1.9 : 1.3); hud();
 }
 function newCup() { const l = TB.map((_, i) => i).filter(i => !clash(pick, i)).sort(() => Math.random() - .5); run = { team: pick, level, round: 0, opp: l.slice(0, 3), res: [] }; store.set('pf-cup', run); }
-function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('hud').hidden = m === 'home'; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play'; $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
-function panel(title, text, b1, f1, b2, f2) {
+function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('hud').hidden = m === 'home' || m === 'club'; $('club').hidden = m !== 'club'; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play' || m === 'club'; $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
+function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('pt').textContent = title; $('pp').textContent = text; $('p1').textContent = b1; $('p1').onclick = () => { SFX.ui(); f1(); }; $('p2').textContent = b2; $('p2').onclick = () => { SFX.ui(); f2(); };
-  $('cup').replaceChildren(...run.opp.map((o, i) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'); a.textContent = ROUNDS[i] + ': ' + TB[o].name; b.textContent = run.res[i] ? run.res[i].join(' - ') : i === run.round ? 'Up next' : ''; li.append(a, b); return li; }));
-  const x = $('pc').getContext('2d'); x.clearRect(0, 0, 96, 40); G.t[0].p.forEach((p, i) => x.drawImage(sprite(p.look, 'd', title === 'Paused' || /out|lost/i.test(title) ? 'idle' : 'cheer'), 3 + i * 18, 14)); bigT = .01;
+  rows ??= run.opp.map((o, i) => [ROUNDS[i] + ': ' + TB[o].name, run.res[i] ? run.res[i].join(' - ') : i === run.round ? 'Up next' : '']);
+  $('cup').replaceChildren(...rows.map(r => { const li = document.createElement('li'); li.append(...r.map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); return li; }));
+  $('cup').classList.toggle('many', rows.length > 5);
+  const x = $('pc').getContext('2d'); x.clearRect(0, 0, 96, 40); G.t[0].p.forEach((p, i) => x.drawImage(sprite(p.look, 'd', happy ? 'cheer' : 'idle'), 3 + i * 18, 14)); bigT = .01;
 }
 const goHome = () => { startDemo(); setMode('home'); home(); };
 function pauseGame(p) {
   if (p && G.state === 'end') return;
-  if (p) { setMode('pause'); panel('Paused', ROUNDS[run.round] + ', ' + G.t[0].score + ' - ' + G.t[1].score, 'Resume', () => setMode('play'), 'Quit to menu', goHome); $('p1').focus(); } else if (mode === 'pause') setMode('play');
+  if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', () => setMode('play'), M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') setMode('play');
 }
 function finish() {
   const [a, b] = G.t.map(t => t.score), won = a > b, stat = `Shots ${G.rec.shots.join(' - ')}. Saves ${G.rec.saves.join(' - ')}.`; setMode('over');
-  if (won) {
+  if (M.club) clubResult();
+  else if (won) {
     run.res[run.round] = [a, b]; run.round++;
-    if (run.round > 2) { store.set('pf-cup', null); SFX.cup(); panel('Champions!', `${TB[run.team].name} win the cup on ${LEVELS[run.level]}. ${stat}`, 'Play again', () => { newCup(); startMatch(); }, 'Change team', () => { run = null; goHome(); }); }
-    else { store.set('pf-cup', run); panel(`${a} - ${b}, you win`, stat + ' Next: ' + TB[run.opp[run.round]].name + '.', 'Play ' + ROUNDS[run.round].toLowerCase(), startMatch, 'Menu', goHome); }
+    if (run.round > 2) { store.set('pf-cup', null); SFX.cup(); panel('Champions!', `${TB[run.team].name} win the cup on ${LEVELS[run.level]}. ${stat}`, 'Play again', () => { newCup(); startMatch(); }, 'Change team', () => { run = null; goHome(); }, undefined, true); }
+    else { store.set('pf-cup', run); panel(`${a} - ${b}, you win`, stat + ' Next: ' + TB[run.opp[run.round]].name + '.', 'Play ' + ROUNDS[run.round].toLowerCase(), startMatch, 'Menu', goHome, undefined, true); }
   } else panel(`${a} - ${b}, you lost`, stat + ' You can replay this round.', 'Rematch', startMatch, 'Menu', goHome);
   setTimeout(() => { if (mode === 'over') $('p1').focus(); }, 700); // so a held shoot key can't skip the result
 }
@@ -171,7 +178,7 @@ function events() {
   for (const [n, a, own] of G.ev) {
     if (n === 'done') { if (G.demo) startDemo(); else finish(); return; }
     if (G.demo) continue;
-    if (n === 'goal') { SFX.goal(a === 0); big('Goal!', own ? 'Own goal' : TB[a ? run.opp[run.round] : run.team].name + ' score', 1.7); hud(); }
+    if (n === 'goal') { SFX.goal(a === 0); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1.7); hud(); }
     else if (n === 'golden') { big('Golden goal', 'Next one wins', 1.6); SFX.whistle(2); }
     else if (n === 'end') { big('Full time', '', 1.4); SFX.whistle(3); }
     else if (n === 'rocket') { SFX.rocket(); }
@@ -198,7 +205,7 @@ function frame(ms) {
   }
   crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0);
   if (bigT > 0 && (bigT -= dt) <= 0) $('big').textContent = '';
-  draw(now);
+  if (mode === 'club') drawScene(now, dt); else draw(now);
 }
 
 /* ---- menu ---- */
@@ -208,7 +215,8 @@ function radio(box, items, get, set) {
   box.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = (get() + d + items.length) % items.length; box.children[n].click(); box.children[n].focus(); });
   paintSel();
 }
-function home() { const go = run && run.team === pick && run.level === level && run.round; $('play').textContent = go ? 'Play ' + ROUNDS[run.round].toLowerCase() : 'Kick off'; }
+let clubLabel = () => {}; // club.js fills this in
+function home() { const go = run && run.team === pick && run.level === level && run.round; $('play').textContent = go ? 'Play ' + ROUNDS[run.round].toLowerCase() : 'Quick cup'; clubLabel(); }
 radio($('teams'), TB.map((t, i) => { const c = mk(SW, SH); c.getContext('2d').drawImage(paint({ kit: t, skin: SKIN[i % 5], hair: HAIR[i % 6], style: i % 4 }, 'd', 'idle'), 0, 0); return { name: t.name, el: c }; }), () => pick, i => { pick = i; store.set('pf-team', i); startDemo(); home(); });
 radio($('levels'), LEVELS.map(name => ({ name })), () => level, i => { level = i; store.set('pf-level', i); home(); });
 $('play').onclick = () => { initSound(); SFX.ui(); if (!(run && run.team === pick && run.level === level && run.round)) newCup(); store.set('pf-tut', ++tut); startMatch(); };
