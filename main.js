@@ -104,6 +104,7 @@ function draw(time) {
   for (const [, p] of list) p ? drawPlayer(p, time) : drawBall(b);
   drawGoal(cx, false, G.net[0]); drawGoal(cx, true, G.net[1]);
   for (const f of G.fx) { if (f.conf && f.l < .4 && f.l * 20 % 2 < 1) continue; cx.fillStyle = f.c; const z = f.conf && Math.sin(f.l * 14) > 0 ? 1 : 2; cx.fillRect(snap(f.x), snap(f.y - f.z), 2, z); }
+  sky(time, ox, oy);
   if (c && G.state !== 'goal' && G.state !== 'end') {
     const x = snap(c.rx), y = snap(c.ry) - 27 + (Math.sin(time * 7) > 0 ? 1 : 0);
     if (G.charge >= 0) {
@@ -133,6 +134,17 @@ function drawBall(b) {
   cx.fillStyle = '#fff'; cx.fillRect(x - 2, y - 2, 5, 5); cx.fillStyle = '#c9c3d6'; cx.fillRect(x - 1, y + 2, 4, 1); cx.fillStyle = INK; cx.fillRect(x + [-1, 0, 1, 0][f], y + [0, -1, 0, 1][f], 1, 1); cx.fillRect(x + [2, -2, -2, 2][f], y + [-1, 1, -1, 1][f], 1, 1);
 }
 
+// Weather and light are for looks only.
+function sky(time, ox, oy) {
+  if (G.demo || !M || !M.club) return;
+  const tint = { dusk: '#ff7a3c22', night: '#0a103c44', rain: '#1c2a5c38', snow: '#dceaff40' }[M.sky]; if (tint) { cx.fillStyle = tint; cx.fillRect(ox, oy, VW + 1, VH + 1); }
+  if (still) return;
+  const wrap = (v, m) => ((v % m) + m) % m;
+  if (M.sky === 'rain') { cx.fillStyle = '#cfe4ff99'; for (let i = 0; i < VW * VH / 1400; i++) { const x = ox + wrap(i * 97.3 - time * 60 - ox * .3, VW), y = oy + wrap(i * 53.7 + time * 330, VH); cx.fillRect(snap(x), snap(y), 1, 5); } }
+  if (M.sky === 'snow') { cx.fillStyle = '#ffffffdd'; for (let i = 0; i < VW * VH / 1500; i++) { const x = ox + wrap(i * 97.3 + Math.sin(time + i) * 9 - ox * .3, VW), y = oy + wrap(i * 53.7 + time * (16 + i % 3 * 7), VH), s = i % 5 ? 1 : 2; cx.fillRect(snap(x), snap(y), s, s); } }
+  if ((M.venue === 4) && G.excite > .5) { cx.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { const c = cells[(Math.floor(time * 12) * 131 + i * 977) % cells.length]; if (c) cx.fillRect(c[0] + 3, c[1] + 2, 3, 3); } }
+}
+
 /* ---- match flow ---- */
 let mode = 'home', acc = 0, prev = 0, bigT = 0, run = store.get('pf-cup', null), pick = store.get('pf-team', 0), level = store.get('pf-level', 0), tut = store.get('pf-tut', 0);
 if (run && !(run.opp && run.opp.length === 3 && run.round < 3)) run = null;
@@ -146,7 +158,7 @@ function startMatch() {
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function begin(m, s0, s1, sq0, sq1) {
-  M = m; buildGround(TB[m.a], TB[m.b]); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
+  M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
   [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = TB[t].a; $('n' + i).textContent = TB[t].tag; });
   setMode('play'); camReset(); big(m.title, m.small || TB[m.a].name + ' v ' + TB[m.b].name, m.small ? 1.9 : 1.3); hud();
 }

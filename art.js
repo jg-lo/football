@@ -120,14 +120,32 @@ function tiny(x, str, px, py, col) {
 
 /* ---- the ground: one canvas seated, one with the crowd on its feet ---- */
 let ground = [], cells = [];
-function buildGround(k0, k1) {
+// Venue 0 is a park, 4 is a world arena. With no venue you get the quick cup's ground.
+const VENUE = [
+  { back: '#4f9a48', row: '#468c41', turf: ['#57b04c', '#60b853'], crowd: .07, mud: 260, wild: true, plank: '#c99a62', ads: false, mesh: false },
+  { back: '#5a9a4c', row: '#508c44', turf: ['#54ae4b', '#5cb652'], crowd: .28, mud: 130, wild: true, plank: '#fff8ea', ads: true, mesh: false },
+  { back: '#3a2147', row: '#2b1735', turf: ['#4fae4a', '#5abb50'], crowd: .75, mud: 60, ads: true, mesh: true },
+  { back: '#2a2e52', row: '#1d2040', turf: ['#47a84a', '#55b854'], crowd: .95, mud: 30, ads: true, mesh: true, lights: true },
+  { back: '#151a3a', row: '#0d1028', turf: ['#3fa650', '#52ba5c'], crowd: 1, mud: 0, ads: true, mesh: true, lights: true, check: true, gold: true },
+];
+function buildGround(k0, k1, venue, fill = 1) {
+  const V = venue === undefined ? { ...VENUE[2], crowd: .93, mud: 70 } : VENUE[venue];
   const rnd = (s => () => ((s = s * 16807 % 2147483647) / 2147483647))(4242);
   const c = mk(WW, WH), x = c.getContext('2d'), rect = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
-  rect(0, 0, WW, WH, '#3a2147');
-  for (let y = 4; y < WH; y += 11) rect(0, y + 8, WW, 2, '#2b1735');
+  rect(0, 0, WW, WH, V.back);
+  for (let y = 4; y < WH; y += 11) rect(0, y + 8, WW, 2, V.row);
+  if (V.wild) { // meadow: trees, bushes, flowers
+    for (let i = 0; i < 900; i++) rect(rnd() * WW | 0, rnd() * WH | 0, 2, 1, ['#6ab85a', '#3f7f3a', '#fff8ea', '#ffd02e'][rnd() * 4 | 0]);
+    for (let i = 0; i < 46; i++) { const a0 = i < 30 ? i * 24 + rnd() * 10 | 0 : (i % 2 ? 4 + rnd() * 16 : WW - 24 + rnd() * 8) | 0, b0 = i < 30 ? (venue ? 0 : 2 + rnd() * 8 | 0) : 30 + (i - 30) * 22; rect(a0 + 7, b0 + 14, 4, 9, '#6b4a3a'); rect(a0, b0 + 4, 18, 12, INK); rect(a0 + 1, b0 + 5, 16, 10, '#2f6f3a'); rect(a0 + 3, b0 + 1, 12, 6, '#2f6f3a'); rect(a0 + 4, b0 + 3, 7, 4, '#4a9450'); }
+  }
+  if (venue === 1) { // clubhouse
+    rect(CX - 60, 2, 120, 26, INK); rect(CX - 59, 3, 118, 8, '#b0473a'); rect(CX - 56, 11, 112, 17, '#f3d9a6'); for (let i = 0; i < 6; i++) if (i !== 3) rect(CX - 50 + i * 18, 15, 10, 8, '#6fb8d8'); rect(CX + 5, 15, 9, 13, '#5a2b1f');
+  }
   // apron and turf
-  rect(L - 32, T - 4, PW + 64, PH + 12, '#6b4a3a');
-  for (let i = 0; i < 10; i++) rect(L + i * 56, T, 56, PH, i % 2 ? '#4fae4a' : '#5abb50');
+  rect(L - 32, T - 4, PW + 64, PH + 12, V.wild ? '#8a6a48' : '#6b4a3a');
+  for (let i = 0; i < 10; i++) rect(L + i * 56, T, 56, PH, V.turf[i % 2]);
+  if (V.check) for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) rect(L + i * 56, T + j * 40, 56, 40, '#ffffff14');
+  for (let i = 0; i < V.mud; i++) rect(L + rnd() * (PW - 8) | 0, T + rnd() * (PH - 3) | 0, 3 + rnd() * 5 | 0, 2, '#8a7a3c66');
   for (let i = 0; i < 2600; i++) { const a = L + rnd() * PW | 0, b = T + rnd() * PH | 0; rect(a, b, rnd() < .3 ? 2 : 1, 1, rnd() < .5 ? '#46a044' : '#68c65a'); }
   for (let i = 0; i < 70; i++) { const s = rnd() < .5 ? 20 : PW - 60; rect(L + s + rnd() * 40 | 0, CY - 40 + rnd() * 80 | 0, 3, 1, '#7fae4a'); }
   // chalk
@@ -137,9 +155,10 @@ function buildGround(k0, k1) {
   for (let a = -1.571; a < 1.571; a += .01) { dot(L + Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); dot(R - 2 - Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); }
   rect(CX - 3, CY - 3, 6, 6, chalk); rect(L + 66, CY - 2, 4, 4, chalk); rect(R - 70, CY - 2, 4, 4, chalk);
   // boards
-  rect(L - 6, T - 14, PW + 12, 14, INK); rect(L - 5, T - 13, PW + 10, 11, '#fff8ea');
+  rect(L - 6, T - 14, PW + 12, 14, INK); rect(L - 5, T - 13, PW + 10, 11, V.plank);
   const ads = [['HOT PIES', '#ff4d4d', '#fff8ea'], ['BOOT ROOM', '#fff8ea', '#2b1735'], ['HALF TIME TEA', '#2f6fe0', '#fff8ea'], ['TOP BINS', '#ffd02e', '#2b1735'], ['NUTMEG CO', '#432650', '#fff8ea'], ['PLAY THE WALL', '#fff8ea', '#e8412f']];
-  for (let i = 0, a = L - 5; a < R + 5; i++) { const [t, bg, fg] = ads[i % 6], w = Math.min(95, R + 5 - a); rect(a, T - 13, w, 11, bg); if (w > 90) tiny(x, t, a + (w - t.length * 4 >> 1), T - 10, fg); a += 95; }
+  if (!V.ads) for (let a = L - 5; a < R + 5; a += 9) rect(a, T - 13, 1, 11, '#8a6236');
+  for (let i = 0, a = L - 5; V.ads && a < R + 5; i++) { const [t, bg, fg] = V.gold && i % 2 ? ['POCKET FIVES', '#ffd02e', '#2b1735'] : ads[(i + (venue || 0)) % 6], w = Math.min(95, R + 5 - a); rect(a, T - 13, w, 11, bg); if (w > 90) tiny(x, t, a + (w - t.length * 4 >> 1), T - 10, fg); a += 95; }
   rect(L - 6, T - 3, PW + 12, 1, '#0003');
   rect(L - 6, B, PW + 12, 9, INK); rect(L - 5, B + 1, PW + 10, 3, '#fff8ea'); rect(L - 5, B + 4, PW + 10, 4, '#d8433b');
   for (const [a, s] of [[L - 6, 1], [R, 1]]) { rect(a, T - 4, 6, PH + 8, INK); rect(a + 1, T - 3, 4, PH + 6, '#fff8ea'); for (let y = T; y < B; y += 32) rect(a + 1, y, 4, 16, '#d8433b'); }
@@ -148,15 +167,14 @@ function buildGround(k0, k1) {
   rect(L - 1, CY - GH, 2, GH * 2, chalk); rect(R - 1, CY - GH, 2, GH * 2, chalk);
   // cage mesh behind the top board
   x.fillStyle = '#fff8ea2e';
-  for (let y = 0; y < 20; y++) for (let a = L - 6; a < R + 6; a++) if ((a + y) % 6 === 0 || (a - y + 600) % 6 === 0) x.fillRect(a, T - 34 + y, 1, 1);
-  for (let a = L - 6; a <= R + 4; a += 81) rect(a, T - 36, 2, 23, '#c9b8d0');
-  rect(L - 6, T - 36, PW + 12, 1, '#c9b8d0');
+  if (V.mesh) for (let y = 0; y < 20; y++) for (let a = L - 6; a < R + 6; a++) if ((a + y) % 6 === 0 || (a - y + 600) % 6 === 0) x.fillRect(a, T - 34 + y, 1, 1);
+  if (V.mesh) { for (let a = L - 6; a <= R + 4; a += 81) rect(a, T - 36, 2, 23, '#c9b8d0'); rect(L - 6, T - 36, PW + 12, 1, '#c9b8d0'); }
   // fans
   const up = mk(WW, WH), ux = up.getContext('2d'); ux.drawImage(c, 0, 0); cells = [];
   const mixed = ['#ff8a80', '#8ad0ff', '#f1e3c0', '#7d5a93', '#c98a5a'];
   for (let y = 2; y < WH - 8; y += 11) for (let a = (y / 11 | 0) % 2 * 4 - 2; a < WW; a += 9) {
     if (a > L - 40 && a < R + 32 && y > T - 46 && y < B + 8) continue;
-    if (rnd() < .07) continue;
+    if (rnd() >= V.crowd * fill) continue;
     const home = a < CX ? rnd() < .8 : rnd() < .2, k = home ? k0 : k1, sh = rnd() < .62 ? (rnd() < .7 ? k.a : k.b) : mixed[rnd() * 5 | 0], sk = SKIN[rnd() * 5 | 0], hr = HAIR[rnd() * 6 | 0], back = y > B, scarf = rnd() < .25;
     for (const [q, d] of [[x, 0], [ux, 2]]) {
       const f = (i, j, w, h, col) => { q.fillStyle = col; q.fillRect(a + i, y + j - d, w, h); };
@@ -166,6 +184,9 @@ function buildGround(k0, k1) {
       if (d) { f(-1, -1, 2, 6, INK); f(7, -1, 2, 6, INK); f(0, 0, 1, 4, sk); f(7, 0, 1, 4, sk); }
     }
     cells.push([a - 1, y - 3, home ? 0 : 1, rnd() * 6.28, a]);
+  }
+  if (V.lights) for (const [a0, b0] of [[14, 6], [WW - 34, 6], [14, WH - 46], [WW - 34, WH - 46]]) for (const q of [x, ux]) {
+    q.fillStyle = INK; q.fillRect(a0 + 8, b0 + 12, 4, 30); q.fillRect(a0 - 1, b0 - 1, 22, 14); q.fillStyle = '#fff6c8'; for (let i = 0; i < 8; i++) q.fillRect(a0 + 1 + i % 4 * 5, b0 + 1 + (i / 4 | 0) * 6, 3, 4); q.fillStyle = '#fff6c824'; q.fillRect(a0 - 6, b0 - 5, 32, 22);
   }
   ground = [c, up];
 }

@@ -1,11 +1,14 @@
 // Club mode: a small management loop around the matches.
 const DIVS = ['Park League', 'Town League', 'County League', 'National League', 'World Fives'];
+const CUPS = ['Jam Jar Cup', 'Biscuit Tin Cup', 'County Shield', 'National Trophy', 'Crown of Fives'];
+const GROUNDS = ['Park pitch', 'Village green', 'County ground', 'City stadium', 'World arena'];
+const SLOTS = ['L', 'L', 'C', 'L', 'C', 'L', 'C', 'L'], ROUND = ['quarter-final', 'semi-final', 'final'];
 const NICK = ['Biscuit', 'Tank', 'Pip', 'Noodle', 'Moss', 'Clogs', 'Duke', 'Wheels', 'Socks', 'Gravy', 'Turbo', 'Spud', 'Lefty', 'Pickle', 'Bones', 'Flash', 'Mango', 'Ziggy', 'Otto', 'Waffles', 'Crumpet', 'Tiny', 'Domino', 'Badger', 'Hopper', 'Jinx', 'Fudge', 'Rusty', 'Marbles', 'Sprout'];
 const STAT = { pace: ['Pace', 'Runs faster'], shot: ['Shot', 'Harder shots, wider white band'], skill: ['Skill', 'Keeps the ball longer, better passes'], tackle: ['Tackle', 'Wins the ball sooner'], saves: ['Saves', 'Reacts and dives quicker'] };
 const statsOf = p => p.gk ? ['saves', 'skill'] : ['pace', 'shot', 'skill', 'tackle'];
 const FAC = {
   shop: { name: 'Pie shop', base: 50, does: l => `Pies earn ${l * 15} coins per 100 fans` },
-  stand: { name: 'Stand', base: 60, does: l => `Gate money up ${l * 30}%` },
+  stand: { name: 'Stand', base: 60, does: l => `Gate money up ${l * 25}%` },
   gym: { name: 'Gym', base: 80, does: l => `Training gives about ${(2.5 + l * .7).toFixed(1)} points` },
   scout: { name: 'Scout tower', base: 70, does: l => l ? `Finds players about ${l * 6} points better` : 'Finds local hopefuls' },
 };
@@ -20,7 +23,7 @@ const NEWS = [
 ];
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), any = l => l[Math.random() * l.length | 0];
 
-let club = store.get('pf-club', null), sel = 1, tab = 'squad', signing = null;
+let club = store.get('pf-club', null), sel = 1, tab = 'league', signing = null;
 if (club && !(club.squad && club.squad.length === 5 && club.fac)) club = null;
 const saveClub = () => store.set('pf-club', club);
 const divName = d => DIVS[d] || 'Legends ' + (d - DIVS.length + 1);
@@ -33,42 +36,104 @@ function recruit(gk, mid, taken) {
   return p;
 }
 function newClub(team) {
-  const names = []; club = { team, coins: 100, fans: 40, div: 0, stars: 0, played: 0, fac: { shop: 0, stand: 0, gym: 0, scout: 0 }, squad: [] };
+  const names = []; club = { team, coins: 100, fans: 40, div: 0, played: 0, honours: [], history: [], fac: { shop: 0, stand: 0, gym: 0, scout: 0 }, squad: [] };
   for (let i = 0; i < 5; i++) { const p = recruit(!i, 26, names); names.push(p.name); club.squad.push(p); }
-  nextFixture(); market(); saveClub();
+  newSeason(1); nextFixture(); market(); saveClub();
 }
-function nextFixture() { const l = TEAMS.map((_, i) => i).filter(i => !clash(club.team, i) && i !== club.opp); club.opp = any(l); club.goal = ri(0, GOALS.length - 1); }
+function nextFixture() {
+  const s = club.s; while (s.i < SLOTS.length && SLOTS[s.i] === 'C' && !s.alive) s.i++;
+  if (s.i >= SLOTS.length) return false;
+  if (isCup()) { const l = TEAMS.map((_, i) => i).filter(i => !clash(club.team, i) && i !== s.cupOpp); club.opp = s.cupOpp = any(l); }
+  else club.opp = s.rivals[leaguePlayed()];
+  club.goal = ri(0, GOALS.length - 1); return true;
+}
+function migrate() { // clubs saved before seasons existed keep their wins
+  if (!club || club.s) return;
+  const wins = Math.min(3, club.stars || 0); club.honours = []; club.history = []; delete club.stars; newSeason(1);
+  for (let r = 0; r < wins; r++) { record(club.team, club.s.rivals[r], 2, 1); otherGames(r); club.s.done.push('2 - 1'); club.s.i++; if (SLOTS[club.s.i] === 'C' && r < wins - 1) club.s.i++; }
+  club.s.alive = club.s.i <= SLOTS.indexOf('C'); nextFixture(); saveClub(); // joins the cup only if it hasn't started
+}
 function market() { const n = club.squad.map(p => p.name); club.market = [0, 1, 2].map(i => { const p = recruit(i === 2 && Math.random() < .6, 25 + club.fac.scout * 6 + club.div * 7 + ri(-3, 5), n); n.push(p.name); p.cost = Math.round((30 + rate(p) ** 1.75 / 5) / 5) * 5; return p; }); }
-const trainCost = v => Math.round(8 + v ** 1.8 / 22), facCost = k => Math.round(FAC[k].base * 2.1 ** club.fac[k] / 5) * 5, prize = () => 40 + club.div * 45;
-const isBoss = () => club.stars >= 3;
+const trainCost = v => Math.round(8 + v ** 2.15 / 30), facCost = k => Math.round(FAC[k].base * 2.1 ** club.fac[k] / 5) * 5, prize = () => 40 + club.div * 45;
+const lvl = () => Math.min(club.div, 4), cupName = () => CUPS[lvl()];
+
+/* ---- seasons ---- */
+const row = () => ({ p: 0, w: 0, l: 0, gf: 0, ga: 0 });
+function newSeason(n) {
+  const rivals = TEAMS.map((_, i) => i).filter(i => !clash(club.team, i)).sort(() => Math.random() - .5).slice(0, 5);
+  const str = [.05, .25, .45, .65, .9].sort(() => Math.random() - .5);
+  club.s = { n, i: 0, rivals, str: Object.fromEntries(rivals.map((t, i) => [t, str[i]])), table: Object.fromEntries([club.team, ...rivals].map(t => [t, row()])), done: [], round: 0, alive: true, cupOpp: null };
+  for (const p of club.squad) p.sg = 0;
+}
+const isCup = () => SLOTS[club.s.i] === 'C';
+const leaguePlayed = () => SLOTS.slice(0, club.s.i).filter(k => k === 'L').length;
+function record(x, y, a, b) { for (const [t, f, g] of [[x, a, b], [y, b, a]]) { const r = club.s.table[t]; r.p++; r.gf += f; r.ga += g; f > g ? r.w++ : r.l++; } }
+function simulate(x, y) { // a result between two computer sides
+  const win = Math.random() < .5 + (club.s.str[x] - club.s.str[y]) * .6, lo = ri(0, 3), hi = lo + ri(1, 3);
+  record(x, y, win ? hi : lo, win ? lo : hi);
+}
+function otherGames(r) { const v = club.s.rivals; simulate(v[(r + 1) % 5], v[(r + 4) % 5]); simulate(v[(r + 2) % 5], v[(r + 3) % 5]); }
+const standings = () => Object.entries(club.s.table).map(([t, r]) => ({ t: +t, ...r, pts: r.w * 3, gd: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || (a.t === club.team ? -1 : b.t === club.team ? 1 : 0));
+const place = () => standings().findIndex(r => r.t === club.team) + 1;
+const ord = n => n + (['st', 'nd', 'rd'][n - 1] || 'th');
+const spots = () => club.div < 4 ? 2 : 1; // how many go up
 
 /* ---- matches ---- */
+const fixtureName = () => isCup() ? `${cupName()} ${ROUND[club.s.round]}` : `${divName(club.div)}, match ${leaguePlayed() + 1} of 5`;
+const atHome = () => !isCup() && leaguePlayed() % 2 === 0;
 function playClub() {
-  const d = club.div, boss = isBoss() ? 1 : 0, sk = clamp(.08 + d * .15 + boss * .07, 0, 1), v = 27 + d * 12 + boss * 5, st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
+  const s = club.s, d = club.div, cup = isCup(), final = cup && s.round === 2, str = cup ? .3 + s.round * .3 : s.str[club.opp];
+  const sk = clamp(.08 + d * .15 + (str - .45) * .16, 0, 1), v = 26 + d * 12 + Math.round(str * 7), st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
   const mine = club.squad.map(p => ({ st: p.gk ? { ...NEUTRAL, skill: p.st.skill } : p.st, look: clubLook(p), name: p.name }));
-  begin({ club: true, a: club.team, b: club.opp, title: boss ? 'Title decider' : divName(d), small: 'Sponsor goal: ' + GOALS[club.goal].t }, .55, sk, mine, Array(5).fill({ st }));
+  const venue = final ? Math.min(4, lvl() + 1) : lvl(), fill = atHome() ? clamp(.6 + club.fac.stand * .1, .6, 1.1) : 1, roll = Math.random();
+  const sky = roll < .12 ? 'snow' : roll < .3 ? 'rain' : final || venue === 4 ? 'night' : venue === 3 ? 'dusk' : 'sun';
+  const where = final ? `Final at the ${GROUNDS[venue].toLowerCase()}` : `${cup ? 'Cup tie' : atHome() ? 'Home' : 'Away'}${{ rain: ', in the rain', snow: ', in the snow', night: ', under lights', dusk: ', at dusk', sun: '' }[sky]}`;
+  begin({ club: true, a: club.team, b: club.opp, venue, fill, sky, title: cup ? (final ? 'Cup final' : 'Cup ' + ROUND[s.round]) : TEAMS[club.opp].name, small: `${where}. Sponsor: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, Array(5).fill({ st }));
   G.t[0].gkSkill = Math.min(1, club.squad[0].st.saves / 100 + .15);
 }
+let review = null;
 function clubResult() {
-  const a = G.t[0].score, b = G.t[1].score, won = a > b, r = { a, b, ...G.rec }, div = club.div, boss = isBoss(), rows = [], add = (t, n) => { n = Math.round(n); club.coins += n; rows.push([t, '+' + n]); };
-  add('Gate money', club.fans * (won ? .75 : .5) * (1 + club.fac.stand * .3)); if (club.fac.shop) add('Pies', club.fans * club.fac.shop * .25 * .6);
-  if (a) add(a === 1 ? 'Goal bonus' : a + ' goal bonuses', a * (8 + div * 7)); if (won) add('Win bonus', 25 + div * 30);
+  const a = G.t[0].score, b = G.t[1].score, won = a > b, r = { a, b, ...G.rec }, div = club.div, s = club.s, cup = isCup(), round = s.round, home = atHome(), rows = [], add = (t, n) => { n = Math.round(n); club.coins += n; rows.push([t, '+' + n]); };
+  add(cup || home ? 'Gate money' : 'Share of the gate', club.fans * (won ? .55 : .4) * (1 + club.fac.stand * .25) * (cup || home ? 1.15 : .85)); if (club.fac.shop) add('Pies', club.fans * club.fac.shop * .25 * .6);
+  if (a) add(a === 1 ? 'Goal bonus' : a + ' goal bonuses', a * (8 + div * 7)); if (won) add('Win bonus', 20 + div * 24);
   const hit = GOALS[club.goal].ok(r); if (hit) add('Sponsor: ' + GOALS[club.goal].t, prize()); else rows.push(['Sponsor: ' + GOALS[club.goal].t, 'Missed']);
-  const f = won ? 8 + a * 2 + div * 7 : 2 + a; club.fans += f; rows.push(['New fans', '+' + f]);
+  const f = won ? 6 + a + div * 5 : 2 + a; club.fans += f; rows.push(['New fans', '+' + f]);
   // playing makes players better
   const grow = {}; const up = (i, k, n) => { const p = club.squad[i]; if (p.st[k] >= 99) return; p.st[k] = Math.min(99, p.st[k] + n); (grow[i] ??= {})[k] = (grow[i][k] || 0) + n; };
-  G.rec.by.forEach((n, i) => { if (n && !club.squad[i].gk) up(i, 'shot', Math.min(3, n)); }); if (!b) up(0, 'saves', 2);
-  for (let i = 0; i < 2; i++) { const j = ri(0, 4); up(j, any(statsOf(club.squad[j])), ri(1, 2)); }
+  G.rec.by.forEach((n, i) => { const p = club.squad[i]; p.goals = (p.goals || 0) + n; p.sg = (p.sg || 0) + n; if (n && !p.gk) up(i, 'shot', Math.min(2, n)); }); if (!b) up(0, 'saves', 2);
+  for (let i = 0; i < 2; i++) { const j = ri(0, 4); up(j, any(statsOf(club.squad[j])), 1); }
   for (const i in grow) rows.push([club.squad[i].name, Object.entries(grow[i]).map(([k, n]) => `${STAT[k][0]} +${n}`).join(', ')]);
-  club.played++; let title = won ? `${a} - ${b}, you win` : `${a} - ${b}, you lost`, text = won ? '' : boss ? 'The title waits. Train up and try again.' : 'No star this time, but the money still counts.';
-  if (won) {
-    if (boss) { club.div++; club.stars = 0; club.fans += 20 + div * 14; add('Prize money', 120 + div * 160); title = div === DIVS.length - 1 ? 'World champions!' : 'Promoted!'; text = `Champions of the ${divName(div)}. Welcome to ${club.div >= DIVS.length ? '' : 'the '}${divName(club.div)}.`; SFX.cup(); }
-    else { club.stars++; text = club.stars > 2 ? 'Three stars! Win the title decider to go up.' : `Star ${club.stars} of 3 in the ${divName(div)}.`; }
+  club.played++; let title = won ? `${a} - ${b}, you win` : `${a} - ${b}, you lost`, text;
+  s.done[s.i] = `${a} - ${b}`;
+  if (cup) {
+    s.entered = true;
+    if (!won) { s.alive = false; text = `Out of the ${cupName()}. There is another next season.`; }
+    else if (round < 2) { s.round++; add('Cup run', (30 + div * 35) * (round + 1)); text = `Through to the ${ROUND[s.round]} of the ${cupName()}.`; }
+    else { s.alive = false; s.cupWon = true; club.honours.push({ k: 'cup', d: lvl(), n: s.n }); add('Cup winners', 150 + div * 170); club.fans += 25 + div * 15; title = 'Cup winners!'; text = `The ${cupName()} is yours. It's in the trophy cabinet.`; SFX.cup(); }
+  } else {
+    const k = leaguePlayed(); record(club.team, club.opp, a, b); otherGames(k);
+    text = `You're ${ord(place())} in the ${divName(div)} after ${k + 1} of 5.`;
   }
-  if (Math.random() < .3) { const [t, k, n] = any(NEWS), m = n * (1 + div); club[k] += m; rows.push([t, `+${m} ${k}`]); }
-  nextFixture(); market(); saveClub();
-  panel(title, text, 'Back to the club', openClub, 'Play next', () => playClub(), rows, won);
+  if (Math.random() < .25) { const [t, k, n] = any(NEWS), m = n * (1 + div); club[k] += m; rows.push([t, `+${m} ${k}`]); }
+  s.i++;
+  const more = nextFixture(); review = more ? null : endSeason(); if (!more) nextFixture(); market(); saveClub();
+  if (review) panel(title, text, 'Season review', showReview, 'Skip to the club', openClub, rows, won);
+  else panel(title, text, 'Back to the club', openClub, 'Play next', () => playClub(), rows, won);
 }
+function endSeason() {
+  const s = club.s, pos = place(), div = club.div, up = pos <= spots(), rows = [], add = (t, n) => { club.coins += n; rows.push([t, '+' + n]); };
+  if (pos === 1) club.honours.push({ k: 'league', d: lvl(), n: s.n });
+  add(`Prize for finishing ${ord(pos)}`, Math.round([140, 90, 50, 35, 25, 15][pos - 1] * (1 + div * 1.2)));
+  const star = [...club.squad].sort((x, y) => (y.sg || 0) - (x.sg || 0) || rate(y) - rate(x))[0], k = any(statsOf(star));
+  star.st[k] = Math.min(99, star.st[k] + 3); rows.push([`Player of the season: ${star.name}, ${star.sg || 0} goals`, `${STAT[k][0]} +3`]);
+  const cupLine = s.cupWon ? 'Cup winners' : s.entered ? `Cup: out in the ${ROUND[s.round]}` : 'Joined too late for the cup', cup = s.cupWon ? 'Won the cup' : cupLine;
+  club.history.unshift({ n: s.n, d: div, pos, cup: cupLine }); club.history.length = Math.min(club.history.length, 12);
+  let title = `Season ${s.n}: ${ord(pos)}`, text = pos === 1 ? `Champions of the ${divName(div)}! ` : `${cup}. `;
+  if (up) { club.div++; club.fans += 30 + div * 20; rows.push(['Fans for going up', '+' + (30 + div * 20)]); title = div === 4 ? 'World champions!' : 'Promoted!'; text += club.div <= 4 ? `You move up to the ${divName(club.div)}, and your ground becomes a ${GROUNDS[club.div].toLowerCase()}.` : `On to ${divName(club.div)}.`; }
+  else text += `Finish ${spots() === 2 ? 'in the top two' : 'first'} to go up. Your squad keeps everything it has learned.`;
+  newSeason(s.n + 1); return { title, text, rows, up };
+}
+function showReview() { const v = review; if (v.up) SFX.cup(); panel(v.title, v.text, 'Start next season', openClub, 'Main menu', goHome, v.rows, v.up); }
 
 /* ---- club screen ---- */
 const h = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k); return e; };
@@ -76,19 +141,35 @@ const face = p => { const c = mk(SW, SH); c.getContext('2d').drawImage(sprite(cl
 function openClub() { signing = null; startScene(); setMode('club'); drawClub(); $('menu').scrollTop = 0; }
 function drawClub() {
   $('coins').textContent = club.coins.toLocaleString(); $('fans').textContent = club.fans.toLocaleString();
-  $('cname').textContent = TEAMS[club.team].name; $('cdiv').textContent = divName(club.div);
-  $('stars').replaceChildren(...[0, 1, 2].map(i => h('i', i < club.stars ? 'on' : ''))); $('stars').setAttribute('aria-label', club.stars + ' of 3 stars');
-  $('next').textContent = (isBoss() ? 'Title decider v ' : 'Next: v ') + TEAMS[club.opp].name; $('spon').textContent = `Sponsor pays ${prize()}: ${GOALS[club.goal].t.toLowerCase()}`;
+  $('cname').textContent = TEAMS[club.team].name; $('cdiv').textContent = `Season ${club.s.n}, ${GROUNDS[lvl()].toLowerCase()}`;
+  $('next').textContent = `${isCup() ? 'Cup' : atHome() ? 'Home' : 'Away'} v ${TEAMS[club.opp].name}`; $('fname').textContent = fixtureName(); $('spon').textContent = `Sponsor pays ${prize()}: ${GOALS[club.goal].t.toLowerCase()}`;
   for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === tab);
-  const box = $('cbody'); box.replaceChildren(...({ squad: squadTab, build: buildTab, sign: signTab })[tab]());
+  const box = $('cbody'); box.replaceChildren(...({ league: leagueTab, squad: squadTab, build: buildTab, sign: signTab, cups: cupsTab })[tab]());
 }
 const meter = (v, k) => { const i = h('i'); i.style.width = v + '%'; return h('span', 'meter ' + k, i); };
 function buy(cost, f) { if (club.coins < cost) return; club.coins -= cost; const id = document.activeElement?.id; f(); saveClub(); drawClub(); if (id) $(id)?.focus(); }
 const priced = (id, label, cost, f) => { const b = h('button', 'buy', label, h('b', 'coin', String(cost))); b.id = id; b.disabled = club.coins < cost; b.onclick = () => buy(cost, f); return b; };
+const chip = t => { const i = h('i', 'chip'); i.style.background = TEAMS[t].a; return i; };
+function leagueTab() {
+  const tb = h('table', 'league');
+  tb.append(h('tr', '', ...[divName(club.div), 'P', 'W', 'L', 'GD', 'Pts'].map(t => h('th', '', t))));
+  standings().forEach((r, i) => tb.append(h('tr', `${r.t === club.team ? 'me' : ''} ${i === spots() - 1 ? 'line' : ''}`, h('td', '', chip(r.t), TEAMS[r.t].name), ...[r.p, r.w, r.l, (r.gd > 0 ? '+' : '') + r.gd, r.pts].map(v => h('td', '', String(v))))));
+  let lg = 0, cr = 0;
+  const path = h('ol', 'path', ...SLOTS.map((k, i) => { const label = k === 'L' ? 'Match ' + ++lg : ['Cup 1/4', 'Cup 1/2', 'Cup final'][cr++]; return h('li', `${i === club.s.i ? 'now' : ''} ${k === 'C' ? 'cup' : ''}`, label, h('b', '', club.s.done[i] || (k === 'C' && !club.s.alive ? 'out' : i === club.s.i ? 'next' : ''))); }));
+  return [tb, h('p', 'ask', `${spots() === 2 ? 'Top two go up' : 'The champions go up'}. Cup this season: ${cupName()}.`), path];
+}
+function cupsTab() {
+  if (!club.honours.length && !club.history.length) return [h('p', 'ask', 'The cabinet is empty. Win a league or a cup to fill it.')];
+  const METAL = ['#c98a5a', '#d5d9e0', '#ffd02e', '#8ff0ff', '#ff9ad5'];
+  const cab = h('div', 'cabinet', ...club.honours.map(o => { const cv2 = mk(16, 18), x = cv2.getContext('2d'), col = METAL[o.d], r = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
+    if (o.k === 'cup') { r(3, 1, 10, 8, col); r(1, 2, 2, 4, col); r(13, 2, 2, 4, col); r(5, 9, 6, 2, col); r(7, 11, 2, 3, col); } else { r(3, 1, 10, 10, col); r(5, 11, 6, 3, col); r(7, 4, 2, 5, '#fff'); r(6, 5, 4, 1, '#fff'); }
+    r(4, 2, 2, 5, '#fff8'); r(4, 14, 8, 3, '#6b4a3a'); return h('figure', '', cv2, h('figcaption', '', o.k === 'cup' ? CUPS[o.d] : DIVS[o.d], h('small', '', 'Season ' + o.n))); }));
+  return [club.honours.length ? cab : h('p', 'ask', 'No trophies yet.'), h('div', 'facs', ...club.history.map(y => h('div', 'fac', h('span', 'nm', `Season ${y.n}: ${ord(y.pos)} in the ${divName(y.d)}`, h('small', '', y.cup)))))];
+}
 function squadTab() {
   const row = h('div', 'picks', ...club.squad.map((p, i) => { const b = h('button', '', face(p), h('span', '', p.name), h('b', '', String(rate(p)))); b.id = 'pl' + i; b.setAttribute('aria-pressed', i === sel); b.onclick = () => { sel = i; drawClub(); $('pl' + i).focus(); }; return b; }));
   const p = club.squad[sel];
-  return [row, h('div', 'stats', ...statsOf(p).map(k => { const v = p.st[k], c = trainCost(v), b = priced('tr-' + k, v > 98 ? 'Max' : 'Train', c, () => train(k)); if (v > 98) b.disabled = true; return h('div', 'stat', h('span', 'nm', STAT[k][0], h('small', '', STAT[k][1])), h('b', '', String(v)), meter(v, k), b); }))];
+  return [row, h('p', 'career', `${p.name} has scored ${p.goals || 0} ${p.goals === 1 ? 'goal' : 'goals'} for the club.`), h('div', 'stats', ...statsOf(p).map(k => { const v = p.st[k], c = trainCost(v), b = priced('tr-' + k, v > 98 ? 'Max' : 'Train', c, () => train(k)); if (v > 98) b.disabled = true; return h('div', 'stat', h('span', 'nm', STAT[k][0], h('small', '', STAT[k][1])), h('b', '', String(v)), meter(v, k), b); }))];
 }
 function train(k) {
   const p = club.squad[sel], great = Math.random() < .13; let n = Math.max(1, Math.round(2.5 + club.fac.gym * .7 + rand(1, -1))); if (great) n *= 2;
@@ -131,8 +212,11 @@ function drawScene(t, dt) {
   const d = devicePixelRatio || 1, bw = Math.round(sc.clientWidth * d); if (!bw) return; const s = Math.max(1, Math.floor(bw / 290)); SCW = bw / s;
   if (sc.width !== bw || sc.height !== SCH * s) { sc.width = bw; sc.height = SCH * s; sc.style.height = SCH * s / d + 'px'; }
   const x = sx2, q = v => Math.round(v * s) / s; x.setTransform(s, 0, 0, s, 0, 0); x.imageSmoothingEnabled = false; const R4 = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
-  R4(0, 0, SCW, SCH, '#8fdcf0'); R4(0, 34, SCW, 30, '#b8ecf2'); for (let i = 0; i < 4; i++) { const a = (i * 113 + t * 3) % (SCW + 60) - 50 | 0, b = 6 + i * 9 % 20; R4(a, b + 3, 34, 5, '#fff'); R4(a + 6, b, 18, 4, '#fff'); }
+  const V = lvl(); R4(0, 0, SCW, SCH, ['#8fdcf0', '#8fdcf0', '#9bd4f5', '#ffb48a', '#1b2150'][V]); R4(0, 34, SCW, 30, ['#b8ecf2', '#b8ecf2', '#c4e8f7', '#ffd9a8', '#2c3570'][V]); if (V === 4) for (let i = 0; i < 40; i++) R4(i * 71 % SCW | 0, i * 29 % 44, 1, 1, Math.sin(t * 2 + i) > 0 ? '#fff' : '#8890c0'); for (let i = 0; i < 4; i++) { const a = (i * 113 + t * 3) % (SCW + 60) - 50 | 0, b = 6 + i * 9 % 20; R4(a, b + 3, 34, 5, '#fff'); R4(a + 6, b, 18, 4, '#fff'); }
   for (let a = -4; a < SCW; a += 14) { const hh = 9 + (a * 7 & 7); R4(a, 58 - hh, 15, hh + 6, '#3f8f5a'); R4(a + 2, 56 - hh, 11, 3, '#57ab6a'); }
+  if (V === 1) for (let a = 10; a < SCW; a += 62) { R4(a, 40, 26, 20, '#f3d9a6'); R4(a - 2, 36, 30, 6, '#b0473a'); R4(a + 5, 46, 6, 6, '#6fb8d8'); R4(a + 16, 46, 6, 6, '#6fb8d8'); }
+  if (V >= 2) { R4(0, 30, SCW, 30, V === 4 ? '#3a2a5c' : '#8f86a6'); for (let i = 0; i < SCW * (V - 1) / 3; i++) R4((i * 53 + (i % 3) * 7) % SCW | 0, 34 + (i * 7 % 3) * 8 + (Math.sin(t * 4 + i) > .92 ? -1 : 0), 3, 3, i % 3 ? TEAMS[club.team].a : '#fff8ea'); R4(0, 28, SCW, 3, TEAMS[club.team].a); }
+  if (V >= 3) for (const a of [8, SCW / 2 - 8, SCW - 24]) { R4(a + 6, 10, 3, 22, INK); R4(a, 3, 16, 9, INK); for (let i = 0; i < 4; i++) R4(a + 2 + i * 3.5, 5, 2, 5, '#fff6c8'); }
   R4(0, 60, SCW, SCH, '#5abb50'); for (let a = 0; a < SCW; a += 48) R4(a, 94, 24, 34, '#4fae4a'); R4(0, 81, SCW, 10, '#e3c793'); R4(0, 81, SCW, 1, '#c4a46d'); R4(0, 90, SCW, 1, '#c4a46d'); R4(0, 94, SCW, 1, '#eaf7dc'); R4(SCW / 2, 94, 1, 34, '#eaf7dc');
   builtT = Math.max(0, builtT - dt * 1.6);
   ['shop', 'stand', 'gym', 'scout'].forEach((k, i) => { const b = built === k && builtT > 0 && !still ? Math.round(Math.abs(Math.sin(builtT * 9)) * builtT * 7) : 0; x.save(); x.translate(0, -b); building(slot(i), k, club.fac[k], t); x.restore(); if (built === k && builtT > .3) for (let j = 0; j < 9; j++) R4(slot(i) + (j * 37 % 66), BASE - 4 - (j * 23 % 18) * (1.6 - builtT), 5, 5, '#fff8eaaa'); });
@@ -146,9 +230,10 @@ function drawScene(t, dt) {
 }
 sc.onclick = () => { tab = 'build'; signing = null; drawClub(); };
 for (const b of $('tabs').children) b.onclick = () => { tab = b.dataset.t; signing = null; drawClub(); SFX.ui(); };
-$('goClub').onclick = () => { initSound(); store.set('pf-tut', ++tut); SFX.ui(); if (!club) newClub(pick); openClub(); };
+$('goClub').onclick = () => { initSound(); store.set('pf-tut', ++tut); SFX.ui(); if (!club) newClub(pick); tab = 'league'; openClub(); };
 $('nextPlay').onclick = () => { initSound(); SFX.ui(); playClub(); };
 $('clubMenu').onclick = () => goHome();
 let sure = 0; $('clubReset').onclick = e => { const b = e.currentTarget; if (Date.now() - sure < 4000) { sure = 0; b.textContent = 'Start over'; club = null; store.set('pf-club', null); goHome(); } else { sure = Date.now(); b.textContent = 'Sure? This wipes the club'; setTimeout(() => b.textContent = 'Start over', 4000); } };
+migrate();
 clubLabel = () => { $('goClub').textContent = club ? 'Continue club' : 'Start a club'; };
 home();
