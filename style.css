@@ -144,3 +144,13 @@ button:disabled{color:#c4aed0}
 @media(max-height:640px){.fixture .go{font-size:28px;padding:6px 26px}#pc{display:none}h1{font-size:48px}.lead{margin:4px 0 8px;font-size:21px}#teams canvas{width:36px;height:44px}#keys{margin-top:10px}.tip{display:none}#menu{padding:10px}.row{margin-top:10px}.who canvas{width:27px;height:33px}.man{margin-bottom:4px}}
 @media(min-width:821px){#menu.full{display:grid;align-items:center}#menu #club{max-height:680px}}
 @media(max-width:820px) and (max-height:700px){.view{height:88px}#cbody .ask{display:none}.tr{padding:2px 7px 4px}#path{margin:6px 0}#club{gap:4px!important}}
+
+/* phones held sideways: two columns, so the desk keeps a usable height */
+@media(max-height:520px) and (min-width:560px){
+ #menu #club{grid-template:auto minmax(0,1fr)/minmax(0,4fr) minmax(0,5fr);padding:6px 10px;gap:4px 12px!important}
+ .view{flex:1 1 0;height:auto;min-height:60px}
+ #path{font-size:12px;gap:2px;margin:4px 0}#path b{font-size:15px;min-height:16px}
+ .fixture{font-size:21px}.fixture .go{font-size:26px;padding:4px 18px}
+ #tabs{gap:2px}#tabs button{font-size:18px;padding:4px}
+ .tr{font-size:16px;padding:2px 5px 4px}.tr b{font-size:21px}
+}
