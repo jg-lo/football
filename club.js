@@ -87,7 +87,7 @@ const ours = () => Math.round(club.squad.reduce((a, p) => a + rate(p), 0) / 5);
 const atHome = () => !isCup() && leaguePlayed() % 2 === 0;
 function playClub() {
   const s = club.s, d = club.div, cup = isCup(), final = cup && s.round === 2, str = cup ? cupStr(s.round) : s.str[club.opp];
-  const sk = clamp(.08 + d * .15 + (str - .45) * .16, 0, 1), v = 26 + d * 12 + Math.round(str * 7), st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
+  const sk = clamp(.4 + d * .1 + (str - .45) * .16, 0, 1), v = 26 + d * 12 + Math.round(str * 7), st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
   const mine = club.squad.map(p => ({ st: p.gk ? { ...NEUTRAL, skill: p.st.skill } : p.st, look: clubLook(p), name: p.name }));
   const venue = final ? Math.min(4, lvl() + 1) : lvl(), fill = atHome() ? clamp(.6 + club.fac.stand * .1, .6, 1.1) : 1, roll = Math.random();
   const sky = roll < .12 ? 'snow' : roll < .3 ? 'rain' : final || venue === 4 ? 'night' : venue === 3 ? 'dusk' : 'sun';
