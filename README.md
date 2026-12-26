@@ -1,6 +1,6 @@
-# Pocket Fives
+# Pocket Football
 
-A fast, top-down, five-a-side football game in pixel art. Matches last 90 seconds. Play a quick cup, or build a club from the park to the world title.
+A fast, top-down, four-a-side football game in pixel art. Matches last 90 seconds. Play a quick cup, or build a club from the park to the world title.
 
 ## Play
 

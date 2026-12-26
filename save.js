@@ -96,7 +96,7 @@ $('svLoad').onclick = () => {
 $('svOld').onclick = () => { const o = readClub(OLD); if (o) { adopt(o, true); saveClub(); openClub(); } };
 
 // another tab of the same browser saved: carry on from the newer one
-addEventListener('storage', e => { if (e.key !== SAVE || (mode !== 'home' && mode !== 'club')) return; const c = readClub(SAVE); if (c && (!club || c.id !== club.id || c.t > club.t)) { club = c; saveLabel(); clubLabel(); if (mode === 'club') openClub(); } });
+addEventListener('storage', e => { if (e.key !== SAVE || (mode !== 'home' && mode !== 'club')) return; const c = readClub(SAVE); if (c && (!club || c.id !== club.id || c.t > club.t)) { club = c; migrate(); saveLabel(); clubLabel(); if (mode === 'club') openClub(); } });
 // closing the page between the final whistle and the result screen still counts the match
 const banked = () => { if (mode === 'play' && M && M.club && G.state === 'end' && !G.done) { G.done = true; finish(); } };
 addEventListener('pagehide', banked); document.addEventListener('visibilitychange', () => { if (document.hidden) banked(); });

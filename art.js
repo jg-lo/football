@@ -202,7 +202,7 @@ function buildGround(k0, k1, venue, fill = 1) {
   rect(L - 6, T - 14, PW + 12, 14, INK); rect(L - 5, T - 13, PW + 10, 11, V.plank);
   const ads = [['HOT PIES', '#ff4d4d', '#fff8ea'], ['BOOT ROOM', '#fff8ea', '#2b1735'], ['HALF TIME TEA', '#2f6fe0', '#fff8ea'], ['TOP BINS', '#ffd02e', '#2b1735'], ['NUTMEG CO', '#432650', '#fff8ea'], ['PLAY THE WALL', '#fff8ea', '#e8412f']];
   if (!V.ads) for (let a = L - 5; a < R + 5; a += 9) rect(a, T - 13, 1, 11, '#8a6236');
-  for (let i = 0, a = L - 5; V.ads && a < R + 5; i++) { const [t, bg, fg] = V.gold && i % 2 ? ['POCKET FIVES', '#ffd02e', '#2b1735'] : ads[(i + (venue || 0)) % 6], w = Math.min(95, R + 5 - a); rect(a, T - 13, w, 11, bg); if (w > 90) tiny(x, t, a + (w - t.length * 4 >> 1), T - 10, fg); a += 95; }
+  for (let i = 0, a = L - 5; V.ads && a < R + 5; i++) { const [t, bg, fg] = V.gold && i % 2 ? ['POCKET FOOTBALL', '#ffd02e', '#2b1735'] : ads[(i + (venue || 0)) % 6], w = Math.min(95, R + 5 - a); rect(a, T - 13, w, 11, bg); if (w > 90) tiny(x, t, a + (w - t.length * 4 >> 1), T - 10, fg); a += 95; }
   rect(L - 6, T - 3, PW + 12, 1, '#0003');
   rect(L - 6, B, PW + 12, 9, INK); rect(L - 5, B + 1, PW + 10, 3, '#fff8ea'); rect(L - 5, B + 4, PW + 10, 4, '#d8433b');
   for (const [a, s] of [[L - 6, 1], [R, 1]]) { rect(a, T - 4, 6, PH + 8, INK); rect(a + 1, T - 3, 4, PH + 6, '#fff8ea'); for (let y = T; y < B; y += 32) rect(a + 1, y, 4, 16, '#d8433b'); }
@@ -252,8 +252,8 @@ function lineup(c, a, b, poseA, poseB) {
   const x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
   for (let i = 0; i < w; i += 20) { x.fillStyle = i / 20 % 2 ? '#4fae4a' : '#5abb50'; x.fillRect(i, 0, 20, h); }
   const put = (p, px, pose, flip) => { x.fillStyle = '#1b3b1e66'; x.fillRect(px - 5, h - 6, 11, 3); x.save(); x.translate(px, h - 4); if (flip) x.scale(-1, 1); x.drawImage(sprite(p, 'd', pose), -9, -20); x.restore(); };
-  const half = b ? w / 2 : w, gap = b ? Math.min(19, (half - 14) / 5) : w / 5.6;
-  a.forEach((p, i) => put(p, Math.round(b ? half - 16 - i * gap : w / 2 + (i - 2) * gap), poseA)); if (b) { b.forEach((p, i) => put(p, Math.round(half + 16 + i * gap), poseB, true)); x.fillStyle = '#eaf7dc'; x.fillRect(half - 1, 0, 2, h); }
+  const half = b ? w / 2 : w, gap = b ? Math.min(19, (half - 14) / 5) : w / (a.length + .6);
+  a.forEach((p, i) => put(p, Math.round(b ? half - 16 - i * gap : w / 2 + (i - (a.length - 1) / 2) * gap), poseA)); if (b) { b.forEach((p, i) => put(p, Math.round(half + 16 + i * gap), poseB, true)); x.fillStyle = '#eaf7dc'; x.fillRect(half - 1, 0, 2, h); }
 }
 /* ---- goals ---- */
 function netCanvas() {

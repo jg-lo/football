@@ -1,7 +1,8 @@
 // The match itself: movement, ball, computer players. No drawing in here.
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
-const HOME = [[.02, 0], [.24, 0], [.46, -.62], [.46, .62], [.68, 0]]; // keeper, back, wings, striker
+const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two forwards: a triangle, so there is always a pass on
+const SIDE = HOME.length; // players on the pitch for each team
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 98, SPRINT = 138, GRAV = 420, FRIC = 1.05;
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
@@ -20,7 +21,7 @@ function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
-  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: [0, 0, 0, 0, 0] } };
+  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
   G.all = [...G.t[0].p, ...G.t[1].p];
   kickoff(Math.random() < .5 ? 0 : 1);
   return G;
@@ -29,13 +30,13 @@ function kickoff(ti) {
   for (const t of G.t) t.p.forEach((p, n) => {
     const x = Math.min(HOME[n][0], .4), y = HOME[n][1];
     p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH * .42; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0;
-    if (n === 4 && t.i === ti) { p.x = CX - t.dir * 9; p.y = CY; }
-    if (n === 4 && t.i !== ti) { p.x = CX - t.dir * 62; p.y = CY; }
+    if (n === SIDE - 1 && t.i === ti) { p.x = CX - t.dir * 9; p.y = CY; }
+    if (n === SIDE - 1 && t.i !== ti) { p.x = CX - t.dir * 62; p.y = CY; }
   });
   G.hist = []; G.kt = 9; G.kick = null; G.pc = -1;
   G.ball = { x: CX, y: CY, z: 0, vx: 0, vy: 0, vz: 0, roll: 0 };
-  G.owner = G.t[ti].p[4]; G.last = G.owner; G.target = null; G.charge = -1; G.buf = ''; G.trail = []; G.rocket = G.bend = 0; G.slow = 1;
-  G.ctrl = G.t[0].human ? (ti ? G.t[0].p[4] : G.owner) : null;
+  G.owner = G.t[ti].p[SIDE - 1]; G.last = G.owner; G.target = null; G.charge = -1; G.buf = ''; G.trail = []; G.rocket = G.bend = 0; G.slow = 1;
+  G.ctrl = G.t[0].human ? (ti ? G.t[0].p[SIDE - 1] : G.owner) : null;
   G.state = 'kick'; G.st = .75;
 }
 const ev = (n, ...a) => G.ev.push([n, ...a]);
@@ -327,7 +328,7 @@ function move(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.step += hyp(p.vx, p.vy) * dt / 9;
     if (!busy(p) && hyp(p.vx, p.vy) > 112 && Math.random() < dt * 9) puff(p.x - p.fx * 4, p.y, 1, ['#8fd67e', '#3f8f40'], 10, 26);
   }
-  const a = G.all; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const dx = a[j].x - a[i].x, dy = a[j].y - a[i].y, d = hyp(dx, dy); if (d < 10 && d > 0 && !busy(a[i]) && !busy(a[j])) { const o = (10 - d) / 2 * .4; a[i].x -= dx / d * o; a[i].y -= dy / d * o; a[j].x += dx / d * o; a[j].y += dy / d * o; } }
+  const a = G.all; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const dx = a[j].x - a[i].x, dy = a[j].y - a[i].y, d = hyp(dx, dy); if (d < 10 && d > 0 && !busy(a[i]) && !busy(a[j])) { const o = (10 - d) / 2 * .4; a[i].x -= dx / d * o; a[i].y -= dy / d * o; a[j].x += dx / d * o; a[j].y += dy / d * o; } }
   for (const p of a) { p.x = clamp(p.x, L + 4, R - 4); p.y = clamp(p.y, T + 6, B - 2); }
 }
 function ballTick(dt, inp, live) {

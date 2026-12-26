@@ -195,9 +195,9 @@ const clash = (a, b) => a === b || TB[a].g === TB[b].g;
 const inkOn = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 120 ? '#2b1735' : '#fff8ea'; };
 function big(t, small = '', hold = 1.1, col = '#2b1735') { const e = $('big'); e.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; e.append(s); } e.style.setProperty('--band', col); e.style.setProperty('--word', inkOn(col)); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); bigT = hold; }
 function startDemo() { setLift(.5); const a = pick; let b = 0; while (clash(a, b)) b++; buildGround(TB[a], TB[b]); newMatch(TB[a], TB[b], .7, .6, false); dressAll(TB[a], TB[b]); G.demo = true; }
-const rivals = v => HOME.map(() => ({ st: { pace: Math.min(v, 44), shot: v, skill: v, tackle: v } })); // how good the other five are
+const rivals = v => HOME.map(() => ({ st: { pace: Math.min(v, 44), shot: v, skill: v, tackle: v } })); // how good the other team is
 function startMatch() {
-  begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.3, .65, .9][run.level] + run.round * .1, 0, 1), undefined, rivals([36, 44, 54][run.level] + run.round * 5));
+  begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
   G.t[0].gkSkill = [.95, .7, .45][run.level];
 }
 let M = null; // the match on screen: { a, b, title, small, club }
@@ -334,7 +334,7 @@ function showPane(p) { // the right-hand side of the title screen
 const cupGoing = () => run && run.team === pick && run.level === level && run.round;
 function startLabel() {
   const cup = pane === 'cup'; $('pkTitle').textContent = cup ? 'Quick cup' : 'New club';
-  $('pkText').textContent = cup ? 'Three knockout matches, 90 seconds each. Win them all to lift the cup.' : 'Start in the park with five hopefuls and climb to the world title. Pick your colours.';
+  $('pkText').textContent = cup ? 'Three knockout matches, 90 seconds each. Win them all to lift the cup.' : 'Start in the park with four hopefuls and a substitute, and climb to the world title. Pick your colours.';
   $('start').textContent = cup ? (cupGoing() ? 'Play ' + ROUNDS[run.round].toLowerCase() : 'Kick off') : 'Start with ' + TB[pick].name;
 }
 function home() { clubLabel(); if (!pane || pane === 'club' || !hasClub()) showPane(hasClub() ? 'club' : pane && pane !== 'club' ? pane : 'new'); else startLabel(); }
