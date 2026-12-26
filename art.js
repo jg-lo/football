@@ -254,7 +254,7 @@ function lineup(c, a, b, poseA, poseB) {
   for (let i = 0; i < w; i += 20) { x.fillStyle = i / 20 % 2 ? '#4fae4a' : '#5abb50'; x.fillRect(i, 0, 20, h); }
   const put = (p, px, pose, flip) => { x.fillStyle = '#1b3b1e66'; x.fillRect(px - 5, h - 6, 11, 3); x.save(); x.translate(px, h - 4); if (flip) x.scale(-1, 1); x.drawImage(sprite(p, 'd', pose), -9, -20); x.restore(); };
   const half = b ? w / 2 : w, gap = b ? Math.min(19, (half - 14) / 5) : w / (a.length + .6);
-  a.forEach((p, i) => put(p, Math.round(b ? half - 16 - i * gap : w / 2 + (i - (a.length - 1) / 2) * gap), poseA)); if (b) { b.forEach((p, i) => put(p, Math.round(half + 16 + i * gap), poseB, true)); x.fillStyle = '#eaf7dc'; x.fillRect(half - 1, 0, 2, h); }
+  a.forEach((p, i) => put(p, Math.round(b ? half - (half - (a.length - 1) * gap) / 2 - i * gap : w / 2 + (i - (a.length - 1) / 2) * gap), poseA)); if (b) { b.forEach((p, i) => put(p, Math.round(half + (half - (b.length - 1) * gap) / 2 + i * gap), poseB, true)); x.fillStyle = '#eaf7dc'; x.fillRect(half - 1, 0, 2, h); }
 }
 /* ---- goals ---- */
 function netCanvas() {

@@ -3,6 +3,7 @@ const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
 const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two forwards: a triangle, so there is always a pass on
 const SIDE = HOME.length; // players on the pitch for each team
+const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 98, SPRINT = 138, GRAV = 420, FRIC = 1.05;
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
@@ -28,8 +29,8 @@ function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
 }
 function kickoff(ti) {
   for (const t of G.t) t.p.forEach((p, n) => {
-    const x = Math.min(HOME[n][0], .4), y = HOME[n][1];
-    p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH * .42; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0;
+    const [x, y] = KICKOFF[n];
+    p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH / 2; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0;
     if (n === SIDE - 1 && t.i === ti) { p.x = CX - t.dir * 9; p.y = CY; }
     if (n === SIDE - 1 && t.i !== ti) { p.x = CX - t.dir * 62; p.y = CY; }
   });
