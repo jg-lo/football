@@ -9,7 +9,7 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Move |
-| J or Z | Pass, switch player |
+| J or Z | Tap to pass, hold to pass into space, switch player |
 | K or X | Hold to shoot, tap to tackle |
 | Shift or L | Sprint |
 
@@ -22,6 +22,7 @@ The club saves by itself in your browser after every match and purchase, with a 
 ## Files
 
 - `sim.js`: match rules and AI, with the tuning constants at the top
+- `feel.js`: how touch, passes, shots and effects grow from the park to the World league
 - `main.js`: input, camera, drawing and menus
 - `club.js`: club mode, seasons and cups
 - `save.js`: saving, backups and save codes

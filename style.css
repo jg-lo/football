@@ -166,3 +166,8 @@ h2{font-size:clamp(44px,7vw,64px);line-height:.95}
  #home{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px 20px}h1{font-size:54px}#modes{grid-template-columns:1fr;gap:4px;margin-top:8px}#modes button{min-height:36px;font-size:20px}#teams canvas{width:36px;height:44px}#teams{gap:4px;margin-top:6px}#teams button{font-size:17px;padding:4px 0}#start{font-size:26px;margin-top:8px}.snd{margin-top:6px}.pane p{margin-top:4px;font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){#big.pop,#wipe.go,#intro,#score strong.up{animation:none}.meter i{transition:none}}
+
+/* the scoreboard and goal banner grow up with the club */
+[data-lift=park] #score{background:#7a5a3a;clip-path:none;height:38px;font-size:23px}[data-lift=park] #score strong{background:#e8d3a4;color:#4a3420;height:38px;line-height:38px;font-size:28px}[data-lift=park] #score i{height:38px}
+[data-lift=park] #big{font-size:clamp(34px,4.6vw,60px)}
+[data-lift=world] #score strong{background:var(--gold)}[data-lift=world] #big{font-size:clamp(60px,9.5vw,126px)}

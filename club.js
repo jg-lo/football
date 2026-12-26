@@ -82,17 +82,17 @@ const spots = () => club.div < 4 ? 2 : 1; // how many go up
 
 /* ---- matches ---- */
 const fixtureName = () => isCup() ? `${cupName()} ${ROUND[club.s.round]}` : `${divName(club.div)}, match ${leaguePlayed() + 1} of 5`;
-const cupStr = r => .3 + r * .3, theirs = () => 26 + club.div * 12 + Math.round((isCup() ? cupStr(club.s.round) : club.s.str[club.opp]) * 7) + 3;
+const cupStr = r => .3 + r * .3, theirs = () => 32 + club.div * 14 + Math.round((isCup() ? cupStr(club.s.round) : club.s.str[club.opp]) * 7) + 3;
 const ours = () => Math.round(club.squad.reduce((a, p) => a + rate(p), 0) / 5);
 const atHome = () => !isCup() && leaguePlayed() % 2 === 0;
 function playClub() {
   const s = club.s, d = club.div, cup = isCup(), final = cup && s.round === 2, str = cup ? cupStr(s.round) : s.str[club.opp];
-  const sk = clamp(.4 + d * .1 + (str - .45) * .16, 0, 1), v = 26 + d * 12 + Math.round(str * 7), st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
+  const sk = clamp(.72 + d * .07 + (str - .45) * .16, 0, 1), v = 32 + d * 14 + Math.round(str * 7), st = { pace: v, shot: v + 4, skill: v + 4, tackle: v + 4 };
   const mine = club.squad.map(p => ({ st: p.gk ? { ...NEUTRAL, skill: p.st.skill } : p.st, look: clubLook(p), name: p.name }));
   const venue = final ? Math.min(4, lvl() + 1) : lvl(), fill = atHome() ? clamp(.6 + club.fac.stand * .1, .6, 1.1) : 1, roll = Math.random();
   const sky = roll < .12 ? 'snow' : roll < .3 ? 'rain' : final || venue === 4 ? 'night' : venue === 3 ? 'dusk' : 'sun';
   const where = final ? `Final at the ${GROUNDS[venue].toLowerCase()}` : `${cup ? 'Cup tie' : atHome() ? 'Home' : 'Away'}${{ rain: ', in the rain', snow: ', in the snow', night: ', under lights', dusk: ', at dusk', sun: '' }[sky]}`;
-  begin({ club: true, a: club.team, b: club.opp, venue, fill, sky, title: fixtureName(), small: `${where}. Sponsor goal: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, rivalLooks(club.opp).map(look => ({ st, look })));
+  begin({ club: true, lift: d / 4, a: club.team, b: club.opp, venue, fill, sky, title: fixtureName(), small: `${where}. Sponsor goal: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, rivalLooks(club.opp).map(look => ({ st, look })));
   G.t[0].gkSkill = Math.min(1, club.squad[0].st.saves / 100 + .15);
 }
 let review = null;

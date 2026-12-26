@@ -87,23 +87,27 @@ function draw(time) {
   // crowd
   for (const [a, y, side, ph, wx] of cells) {
     if (a < ox - 12 || a > ox + VW || y < oy - 14 || y > oy + VH) continue;
-    const party = G.state === 'goal' ? (G.cheer === side ? 1.6 : -1) : G.excite * 1.3 - .75 + (Math.sin(wx * .02 - time * 1.4) > .985 ? 1 : 0);
+    const party = G.state === 'goal' ? (G.cheer === side ? 1.6 : -1) : G.excite * 1.3 - .95 + Math.min(F.flair, .5) * .4 + (Math.sin(wx * .02 - time * 1.4) > .985 ? 1 : 0);
     if (Math.sin(time * 9 + ph) < party) cx.drawImage(ground[1], a, y, 10, 14, a, y, 10, 14);
   }
+  // everything off the pitch sits back in shade, and lights up for a goal
+  { cx.fillStyle = G.state === 'goal' ? '#120a2022' : '#120a2077'; cx.fillRect(ox, oy, VW + 1, T - 14 - oy); cx.fillRect(ox, B + 9, VW + 1, oy + VH + 1 - B - 9); cx.fillRect(ox, T - 14, L - 6 - ox, PH + 23); cx.fillRect(R + 6, T - 14, ox + VW + 1 - R - 6, PH + 23); }
   // shadows and markers under feet
   cx.fillStyle = '#1b3b1e66';
-  for (const p of G.all) { const x = snap(p.rx), y = snap(p.ry); cx.fillRect(x - 4, y - 1, 10, 3); cx.fillRect(x - 3, y - 2, 8, 5); }
+  for (const p of G.all) { const x = snap(p.rx), y = snap(p.ry);  cx.fillRect(x - 6, y - 2, 13, 5); cx.fillRect(x - 4, y - 3, 9, 7); }
+  cx.fillStyle = '#12301a88';
   { const w = Math.max(2, 5 - (b.z / 14 | 0)); cx.fillRect(snap(b.rx) - (w >> 1) + snap(b.z * .3), snap(b.ry), w + 1, 2); }
   const c = G.ctrl;
   if (c && G.state !== 'end') {
-    ring(c, '#fff8ea', 7);
+    if (G.target && G.target.t.human && G.targetT > .1 && !G.owner) { const q = collect(G.target); cx.fillStyle = '#fff8ea99'; for (const [i, j] of [[-5, 0], [5, 0], [0, -4], [0, 4]]) cx.fillRect(snap(q.x + i) - 1, snap(q.y + j) - 1, 2, 2); } // where your pass will be met
+    { const x = snap(c.rx), y = snap(c.ry); cx.fillStyle = INK; cx.fillRect(x - 7, y - 5, 15, 11); cx.fillRect(x - 9, y - 3, 19, 7); cx.fillStyle = mark(); cx.fillRect(x - 6, y - 4, 13, 9); cx.fillRect(x - 8, y - 2, 17, 5); cx.fillStyle = '#4a8f47'; cx.fillRect(x - 5, y - 2, 11, 5); } // the one marker: a solid yellow ring
     if (G.owner === c && G.state === 'play') { const m = hyp(inp.x, inp.y), q = passOption(c, m > .2 ? inp.x / m : c.fx, m > .2 ? inp.y / m : c.fy); if (q) ring(q, '#ffd02e', 6); }
-    if (G.state === 'play' && G.owner && !G.owner.t.human && !c.gk) { const q = nextUp(); if (q) ring(q, '#fff8ea66', 5); } // who a switch would pick
     if (G.charge >= 0 && G.owner === c) aimMark(c, b, time);
   }
+  drawRings(); if (LIFT < .25) dog(time);
   // ball trail
-  if (G.stop <= 0) { G.trail.push([b.rx, b.ry - b.z]); if (G.trail.length > 12) G.trail.shift(); }
-  if (!G.owner && hyp(b.vx, b.vy) > 230) G.trail.forEach(([x, y], i) => { const n = G.rocket ? 1 + i / 2.2 : i / 5; cx.fillStyle = G.rocket ? (i > 8 ? '#fff8ea' : i > 4 ? '#ffd02e' : '#ff4d4d') : '#ffffff70'; cx.fillRect(snap(x - n / 2), snap(y - 2 - n / 2), Math.ceil(n), Math.ceil(n)); });
+  if (G.stop <= 0) { G.trail.push([b.rx, b.ry - b.z]); if (G.trail.length > 6 + F.flair * 12) G.trail.shift(); }
+  if (!G.owner && hyp(b.vx, b.vy) > 230 && LIFT > .25 && (G.shot || LIFT < .75)) G.trail.forEach(([x, y], i) => { if (LIFT > .75) i -= G.trail.length - 12; const n = Math.max(1, G.rocket ? 1 + i / (2.6 - F.flair * .8) : i / (6 - F.flair * 2.2)); cx.fillStyle = G.rocket ? (i > 8 ? '#fff8ea' : i > 4 ? '#ffd02e' : '#ff4d4d') : LIFT > .75 ? '#c9f4ffaa' : '#ffffff70'; cx.fillRect(snap(x - n / 2), snap(y - 2 - n / 2), Math.ceil(n), Math.ceil(n)); });
   // everyone, back to front
   const list = G.all.map(p => [p.ry, p]); list.push([b.ry + (G.owner && G.owner.fy < -.3 ? -2 : 1), null]); list.sort((m, n) => m[0] - n[0]);
   for (const [, p] of list) p ? drawPlayer(p, time) : drawBall(b);
@@ -116,8 +120,8 @@ function draw(time) {
       const w = 26, u = Math.min(1, G.charge / 1.12), [lo, hi] = sweet(c), a = lo / 1.12, z = hi / 1.12, hot = G.charge >= lo && G.charge <= hi;
       cx.fillStyle = INK; cx.fillRect(x - 14, y - 1, w + 2, 6); cx.fillStyle = '#6b4a80'; cx.fillRect(x - 13, y, w, 4); cx.fillStyle = '#fff'; cx.fillRect(x - 13 + Math.round(a * w), y, Math.round((z - a) * w), 4);
       cx.fillStyle = hot ? '#ffd02e' : '#ff4d4d'; cx.fillRect(x - 13, y + 1, Math.round(u * w), 2);
-    } else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = '#ff4d4d'; cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
-    if (c.name && G.charge < 0) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
+    } else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = mark(); cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
+    if (c !== tagP) { tagP = c; tagT = time; } if (c.name && G.charge < 0 && time - tagT < .9) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
     if (c.stam < .98) { cx.fillStyle = INK; cx.fillRect(x - 7, snap(c.ry) + 5, 15, 4); cx.fillStyle = c.stam < .25 ? '#ff4d4d' : '#8ff0ff'; cx.fillRect(x - 6, snap(c.ry) + 6, Math.round(13 * c.stam), 2); }
   }
 }
@@ -128,31 +132,54 @@ function aimMark(c, b, time) { // dots to a target in the goalmouth
   const x = snap(tx) - 1, y = snap(ty) - 6; for (const [col, g] of [[INK, 1], ['#ffd02e', 0]]) { cx.fillStyle = col; for (const [i, j, w, h] of [[-7, -7, 5, 2], [-7, -7, 2, 5], [4, -7, 5, 2], [7, -7, 2, 5], [-7, 7, 5, 2], [-7, 4, 2, 5], [4, 7, 5, 2], [7, 4, 2, 5], [0, 0, 2, 2]]) cx.fillRect(x + i - g, y + j - g, w + g * 2, h + g * 2); }
 }
 function ring(p, col, r) { const x = snap(p.rx), y = snap(p.ry); cx.fillStyle = col; cx.fillRect(x - r + 3, y - 4, r * 2 - 6, 1); cx.fillRect(x - r + 3, y + 4, r * 2 - 6, 1); for (const s of [-1, 1]) { cx.fillRect(x + s * r - (s > 0 ? 1 : 0), y - 2, 1, 5); cx.fillRect(x + s * (r - 2) - (s > 0 ? 1 : 0), y - 3, 2, 1); cx.fillRect(x + s * (r - 2) - (s > 0 ? 1 : 0), y + 3, 2, 1); } }
+const mark = () => M && !G.demo && TB[M.a].g === 'gold' ? '#7df3ff' : '#ffe14a'; // the marker must never match your shirts
+let tagP = null, tagT = 0; // the name shows for a moment when control changes
 function drawPlayer(p, time) {
   const sp = hyp(p.vx, p.vy), side = p.side = Math.abs(p.fx) > Math.abs(p.fy) * (p.side ? .62 : 1); let dir = side ? 's' : p.fy > 0 ? 'd' : 'u', pose = sp > 14 ? (p.step | 0) % 4 : 'idle';
   const x = snap(p.rx), y = snap(p.ry);
-  if (p.act === 'kick') pose = 'kick';
+  if (p.act === 'kick' || p.lunge > 0) pose = 'kick'; // a planted foot warns you a tackle is coming
   if (p.act === 'slide' || p.act === 'down') pose = 'slide'; if (p.act === 'dive') pose = 'dive';
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }
   const hop = pose === 'cheer' && sp < 14 && !still ? Math.round(Math.abs(Math.sin(time * 9 + p.n)) * 5) : 0, im = sprite(p.look, dir, pose), flip = dir === 's' && p.fx < 0;
   cx.save(); cx.translate(x, y - hop); if (flip) cx.scale(-1, 1);
+  if (LIFT > .75 && sp > 128 && p === G.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
   if (pose === 'slide' || pose === 'dive') cx.drawImage(im, -12, -17); else cx.drawImage(im, -9, -20);
   cx.restore();
   if (p.act === 'down') { cx.fillStyle = '#ffd02e'; for (let i = 0; i < 3; i++) cx.fillRect(Math.round(x - 3 + Math.cos(time * 9 + i * 2.1) * 7), Math.round(y - 17 + Math.sin(time * 9 + i * 2.1) * 2), 2, 2); }
 }
-function drawBall(b) { // round, lit from the top left, with a panel that rolls the way it travels
-  const x = snap(b.rx), y = snap(b.ry - b.z) - 3, R3 = (i, j, w, h, c) => { cx.fillStyle = c; cx.fillRect(x + i, y + j, w, h); }, o = G.owner, vx = o ? o.fx : b.vx, vy = o ? o.fy : b.vy, v = hyp(vx, vy) || 1, u = (b.roll / 9 % 1) * 6 - 3;
+function drawBall(b) { cx.save(); cx.translate(snap(b.rx), snap(b.ry - b.z)); ballArt(b); cx.restore(); }
+function ballArt(b) { // round, lit from the top left, with a panel that rolls the way it travels
+  const x = 0, y = -3, R3 = (i, j, w, h, c) => { cx.fillStyle = c; cx.fillRect(x + i, y + j, w, h); }, o = G.owner, vx = o ? o.fx : b.vx, vy = o ? o.fy : b.vy, v = hyp(vx, vy) || 1, u = (b.roll / 9 % 1) * 6 - 3;
   R3(-2, -4, 5, 9, INK); R3(-4, -2, 9, 5, INK); R3(-3, -3, 7, 7, INK);
-  R3(-2, -3, 5, 7, '#e9e4f2'); R3(-3, -2, 7, 5, '#e9e4f2'); R3(-2, -3, 4, 2, '#fff'); R3(-3, -2, 5, 3, '#fff'); R3(-1, 3, 4, 1, '#b9b0cc'); R3(3, -1, 1, 4, '#b9b0cc');
+  const [mid, top, low] = LIFT < .25 ? ['#e3c48c', '#f7e3b4', '#a98450'] : ['#e9e4f2', '#fff', '#b9b0cc']; // an old leather ball to begin with
+  R3(-2, -3, 5, 7, mid); R3(-3, -2, 7, 5, mid); R3(-2, -3, 4, 2, top); R3(-3, -2, 5, 3, top); R3(-1, 3, 4, 1, low); R3(3, -1, 1, 4, low);
   const px = Math.round(vx / v * u), py = Math.round(vy / v * u); if (Math.abs(px) < 3 && Math.abs(py) < 3) R3(px - (px > 1 ? 1 : 0), py - (py > 1 ? 1 : 0), 2, 2, INK);
   const u2 = u > 0 ? u - 3 : u + 3, qx = Math.round(vx / v * u2 - vy / v * 2), qy = Math.round(vy / v * u2 + vx / v * 2); if (Math.abs(qx) < 3 && Math.abs(qy) < 3) R3(qx, qy, 1, 1, INK);
 }
 
+// flair: rings on big moments, and flames by the goal at the top
+let rings = [];
+const ringAt = (x, y, c, r = 34, l = .32) => { if (!still && LIFT > .75) rings.push({ x, y, c, r, l, t: 0 }); };
+function flareStep(dt) {
+  for (const r of rings) r.t += dt; rings = rings.filter(r => r.t < r.l);
+  if (LIFT > .75 && G.state === 'goal' && !still) { const gx = G.cheer ? L - 12 : R + 12; for (const y of [CY - 92, CY - 66, CY + 66, CY + 92]) for (let i = 0; i < 2; i++) if (G.fx.length < 420) G.fx.push({ x: gx + rand(3, -3), y, z: 1, vx: rand(10, -10), vy: 0, vz: rand(150, 80), l: rand(.5, .25), c: ['#ffd02e', '#ff7a2e', '#fff8ea', '#ff4d4d'][Math.random() * 4 | 0] }); }
+}
+function drawRings() { for (const k of rings) { const u = k.t / k.l, r = 5 + (k.r - 5) * (1 - (1 - u) ** 2), n = Math.max(12, r * 1.3 | 0), s = u < .5 ? 3 : 2; cx.fillStyle = k.c; for (let i = 0; i < n; i++) if (u < .6 || i % 2) cx.fillRect(snap(k.x + Math.cos(i / n * 6.283) * r), snap(k.y + Math.sin(i / n * 6.283) * r * .7), s, s); } }
+const pup = { x: CX, vx: 0 };
+function dog(time) { // follows the ball along the near touchline
+  const d = G.ball.x - pup.x, go = Math.abs(d) > 26, y = snap(B + 17); pup.vx += ((go ? clamp(d * 1.6, -120, 120) : 0) - pup.vx) * .06; if (mode === 'play') pup.x += pup.vx / 60;
+  const run = Math.abs(pup.vx) > 8, k = run ? Math.sin(time * 22) > 0 ? 1 : 0 : 0, joy = G.state === 'goal' ? Math.round(Math.abs(Math.sin(time * 12)) * 4) : 0, f = d < 0 ? -1 : 1, q = (a, b, w, h, c) => { cx.fillStyle = c; cx.fillRect(a, b, w, h); };
+  cx.save(); cx.translate(snap(pup.x), y - joy); if (f < 0) cx.scale(-1, 1);
+  q(-7, -8, 13, 6, INK); q(3, -12, 9, 8, INK); q(-9, -11 + (Math.sin(time * 18) > 0 ? 1 : 0), 3, 5, INK);
+  for (const a of [-6, -2, 1, 4]) q(a, -3, 3, 3 + ((a & 1) === k ? 0 : 1), INK);
+  q(-6, -7, 11, 4, '#d99a4e'); q(4, -11, 6, 6, '#d99a4e'); q(9, -8, 2, 2, '#fff8ea'); q(4, -11, 2, 5, '#8a5a2e'); q(8, -10, 1, 1, INK); q(-5, -4, 9, 1, '#fff8ea'); cx.restore();
+}
 // Weather and light are for looks only.
 function sky(time, ox, oy) {
   if (G.demo || !M || !M.club) return;
-  const tint = { dusk: '#ff7a3c22', night: '#0a103c44', rain: '#1c2a5c38', snow: '#dceaff40' }[M.sky]; if (tint) { cx.fillStyle = tint; cx.fillRect(ox, oy, VW + 1, VH + 1); }
-  if (M.sky === 'night' || M.sky === 'dusk') cx.drawImage(lampMap(), 0, 0, WW, WH);
+  if (LIFT < .25) { cx.fillStyle = '#a8925a26'; cx.fillRect(ox, oy, VW + 1, VH + 1); }
+  const tint = { dusk: '#ff7a3c22', night: '#0a103c44', rain: '#1c2a5c26', snow: '#dceaff22' }[M.sky]; if (tint) { cx.fillStyle = tint; if (M.sky === 'night') { cx.fillRect(ox, oy, VW + 1, T - oy); cx.fillRect(ox, B, VW + 1, oy + VH + 1 - B); cx.fillRect(ox, T, L - ox, PH); cx.fillRect(R, T, ox + VW + 1 - R, PH); } else cx.fillRect(ox, oy, VW + 1, VH + 1); } // at the top the floodlit pitch stays vivid and only the stands go dark
+  if (M.sky === 'night' || M.sky === 'dusk') { cx.globalAlpha = LIFT > .75 ? .55 : 1; cx.drawImage(lampMap(), 0, 0, WW, WH); cx.globalAlpha = 1; }
   if (still) return;
   const wrap = (v, m) => ((v % m) + m) % m;
   if (M.sky === 'rain') { cx.fillStyle = '#cfe4ff99'; for (let i = 0; i < VW * VH / 1400; i++) { const x = ox + wrap(i * 97.3 - time * 60 - ox * .3, VW), y = oy + wrap(i * 53.7 + time * 330, VH); cx.fillRect(snap(x), snap(y), 1, 5); } }
@@ -161,21 +188,24 @@ function sky(time, ox, oy) {
 }
 
 /* ---- match flow ---- */
-let mode = 'home', acc = 0, prev = 0, bigT = 0, run = store.get('pf-cup', null), pick = store.get('pf-team', 0), level = store.get('pf-level', 0), tut = store.get('pf-tut', 0);
+let mode = 'home', acc = 0, prev = 0, bigT = 0, run = store.get('pf-cup', null), pick = store.get('pf-team', 0), level = store.get('pf-level', 0), tut = store.get('pf-tut2', 0);
 if (run && !(run.opp && run.opp.length === 3 && run.round < 3)) run = null;
 const TB = TEAMS;
 const clash = (a, b) => a === b || TB[a].g === TB[b].g;
 const inkOn = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r * .3 + g * .59 + b * .11 > 120 ? '#2b1735' : '#fff8ea'; };
 function big(t, small = '', hold = 1.1, col = '#2b1735') { const e = $('big'); e.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; e.append(s); } e.style.setProperty('--band', col); e.style.setProperty('--word', inkOn(col)); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); bigT = hold; }
-function startDemo() { const a = pick; let b = 0; while (clash(a, b)) b++; buildGround(TB[a], TB[b]); newMatch(TB[a], TB[b], .7, .6, false); G.demo = true; }
+function startDemo() { setLift(.5); const a = pick; let b = 0; while (clash(a, b)) b++; buildGround(TB[a], TB[b]); newMatch(TB[a], TB[b], .7, .6, false); dressAll(TB[a], TB[b]); G.demo = true; }
+const rivals = v => HOME.map(() => ({ st: { pace: Math.min(v, 44), shot: v, skill: v, tackle: v } })); // how good the other five are
 function startMatch() {
-  begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.12, .36, .62][run.level] + run.round * .17, 0, 1));
+  begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.3, .65, .9][run.level] + run.round * .1, 0, 1), undefined, rivals([36, 44, 54][run.level] + run.round * 5));
   G.t[0].gkSkill = [.95, .7, .45][run.level];
 }
 let M = null; // the match on screen: { a, b, title, small, club }
+function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }
 function begin(m, s0, s1, sq0, sq1) {
-  M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
-  [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = TB[t].a; $('n' + i).textContent = innerWidth > 900 ? TB[t].name : TB[t].tag; });
+  setLift(m.lift ?? .5); M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
+  const kits = dressAll(TB[m.a], TB[m.b]);
+  [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = kits[i].a; $('n' + i).textContent = innerWidth > 900 ? TB[t].name : TB[t].tag; });
   endReplay(); calls = []; hold = 0; wipe(); setMode('play'); camReset(); hud();
   $('inTitle').textContent = m.title; $('inA').textContent = TB[m.a].name; $('inB').textContent = TB[m.b].name; $('inText').textContent = m.small || 'First to lead after 90 seconds. A draw goes to a golden goal.';
   lineup($('inPic'), G.t[0].p.map(p => p.look), G.t[1].p.map(p => p.look), 'idle', 'idle'); $('intro').hidden = false; hold = 1.9; keys.clear();
@@ -248,10 +278,10 @@ function events() {
   for (const [n, a, own] of G.ev) {
     if (n === 'done') { if (G.demo) startDemo(); else finish(); return; }
     if (G.demo) continue;
-    if (n === 'goal') { SFX.goal(a === 0); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1, TB[a ? M.b : M.a].a); hud(); if (!a && !still && G.golden) { G.wait = true; tail = 14; } }
+    if (n === 'goal') { SFX.goal(a === 0); ringAt(G.ball.x, G.ball.y, '#ffd02e', 120, .6); ringAt(G.ball.x, G.ball.y, '#fff8ea', 70, .45); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1, TB[a ? M.b : M.a].a); hud(); if (!a && !still && G.golden) { G.wait = true; tail = 14; } }
     else if (n === 'golden') { big('Golden goal', 'Next one wins', 1.6, '#ffd02e'); SFX.whistle(2); }
     else if (n === 'end') { big('Full time', '', 1.4); SFX.whistle(3); }
-    else if (n === 'rocket') { SFX.rocket(); if (G.last.t.human) call('SCREAMER!', '#ffd02e'); }
+    else if (n === 'rocket') { SFX.rocket(); ringAt(G.ball.x, G.ball.y, '#ffd02e', 44); if (G.last.t.human) call('SCREAMER!', '#ffd02e'); }
     else if (n === 'save') { SFX.save(); SFX.ooh(); call('SAVED!', '#8ff0ff'); }
     else if (n === 'post') { SFX.post(); SFX.ooh(); call('OFF THE POST!'); }
     else if (n === 'tackle') { SFX.tackle(); if (G.rocket) call('OOF!'); else if (G.last.t.human) call('WON IT!', '#b6f08f'); }
@@ -266,7 +296,7 @@ function hud() {
   const q = G.t[0].score + ',' + G.t[1].score; if (q !== hs) { const w = hs.split(','); for (const i of [0, 1]) { $('s' + i).classList.toggle('up', +w[i] < G.t[i].score); } hs = q; $('s0').textContent = G.t[0].score; $('s1').textContent = G.t[1].score; }
   const mine = G.owner && G.owner.t.human || G.target && G.target.t.human; const a = mine ? 'Pass' : 'Switch', b = mine ? 'Shoot' : 'Tackle';
   if ($('tPass').textContent !== a) { $('tPass').textContent = a; $('tShoot').textContent = b; }
-  const h = tut > 2 ? '' : mine ? 'J pass.  Hold K to shoot, let go in the white band.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
+  const h = tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
 }
 const STEP = 1 / 120;
 function frame(ms) {
@@ -281,7 +311,7 @@ function frame(ms) {
     if (mode === 'play') hud();
     camStep(dt);
   }
-  crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); musicLevel(mode === 'play' ? 0 : mode === 'pause' ? .35 : 1); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
+  flareStep(dt); crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); musicLevel(mode === 'play' ? 0 : mode === 'pause' ? .35 : 1); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
   if (bigT > 0 && (bigT -= dt) <= 0) $('big').textContent = '';
   drawBits(dt); padMenu();
   if (mode === 'club') drawScene(now, dt); else { draw(now); drawCalls(mode === 'play' ? dt : 0); }
@@ -310,7 +340,7 @@ function startLabel() {
 function home() { clubLabel(); if (!pane || pane === 'club' || !hasClub()) showPane(hasClub() ? 'club' : pane && pane !== 'club' ? pane : 'new'); else startLabel(); }
 let hasClub = () => false, foundClub = () => {};
 $('goNew').onclick = () => { showPane('new'); }; $('goCup').onclick = () => { showPane('cup'); }; $('goHelp').onclick = () => { showPane('help'); };
-$('start').onclick = () => { store.set('pf-tut', ++tut); if (pane === 'cup') { if (!cupGoing()) newCup(); startMatch(); } else foundClub(); };
+$('start').onclick = () => { store.set('pf-tut2', ++tut); if (pane === 'cup') { if (!cupGoing()) newCup(); startMatch(); } else foundClub(); };
 radio($('teams'), TB.map((t, i) => { const c = mk(SW, SH); c.getContext('2d').drawImage(paint({ kit: t, skin: SKIN[i % 5], hair: HAIR[i % 6], style: i % 4 }, 'd', 'idle'), 0, 0); return { name: t.name, el: c }; }), () => pick, i => { pick = i; store.set('pf-team', i); startDemo(); home(); });
 radio($('levels'), LEVELS.map(name => ({ name })), () => level, i => { level = i; store.set('pf-level', i); home(); });
 $('pause').onclick = () => pauseGame(true);

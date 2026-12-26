@@ -58,6 +58,25 @@ function paint({ kit, skin, hair, style }, dir, pose) {
       put(11, y + 1, 3, 4, kit.s); put(14, y + 3, 4, 2, skin); put(17, y + 3, 2, 2, kit.a); put(19, y + 2, 2, 3, boot);
       put(13, y, 3, 2, skin); put(15, y + 1, 2, 2, boot);
     }
+  } else if (kit.read) { // match figures: same height, but mostly shirt, with a small head and no pattern
+    const run = typeof pose === 'number', f = run ? pose : -1, up = pose === 'cheer', kick = pose === 'kick', y = f === 1 || f === 3 ? 7 : 8, A = kit.a, D = shade(kit.a, .8), H = shade(kit.a, 1.14), Z = kit.s;
+    const foot = (x, len, back) => { put(x, y + 7, 3, len, back ? shade(Z, .75) : Z); put(x, y + 7 + len, 3, 2, boot); };
+    if (dir === 's') {
+      if (kick) { foot(5, 2, true); put(9, y + 7, 3, 2, Z); put(12, y + 6, 3, 2, Z); put(15, y + 5, 1, 3, boot); }
+      else if (f === 0) { put(4, y + 7, 3, 2, shade(Z, .75)); put(3, y + 8, 2, 3, boot); put(10, y + 7, 3, 2, Z); put(12, y + 9, 3, 2, boot); }
+      else if (f === 2) { put(10, y + 7, 3, 2, shade(Z, .75)); put(12, y + 9, 2, 2, boot); put(5, y + 7, 3, 2, Z); put(3, y + 8, 2, 3, boot); }
+      else { foot(9, 3, true); foot(7, 3); }
+      put(5, y, 8, 7, A); put(5, y, 2, 7, D); put(11, y + 1, 2, 3, H);
+      if (up) { put(4, 2, 2, 7, A); put(12, 2, 2, 7, A); put(4, 1, 2, 2, skin); put(12, 1, 2, 2, skin); } else { const m = f === 0 ? 2 : f === 2 ? -2 : 0; put(8 + m, y + 2, 2, 3, D); put(8 + m, y + 5, 2, 1, skin); }
+      put(6, y - 5, 6, 5, skin); put(5, y - 6, 7, 2, hair); put(5, y - 5, 2, style === 1 ? 5 : 3, hair); put(11, y - 3, 1, 1, INK);
+    } else {
+      foot(6, kick || f === 0 ? 1 : 3, f === 0); foot(9, f === 2 ? 1 : 3, f === 2);
+      put(5, y, 8, 7, A); put(11, y, 2, 7, D); put(6, y, 3, 2, H);
+      if (up) { put(3, 2, 2, 7, A); put(13, 2, 2, 7, D); put(3, 1, 2, 2, skin); put(13, 1, 2, 2, skin); } else { const m = f === 0 ? 1 : 0, n = f === 2 ? 1 : 0; put(3, y + 1 - m, 2, 4, A); put(13, y + 1 - n, 2, 4, D); put(3, y + 5 - m, 2, 1, skin); put(13, y + 5 - n, 2, 1, skin); }
+      put(6, y - 5, 6, 5, dir === 'u' ? hair : skin); put(6, y - 6, 6, 2, hair); if (style === 1) { put(6, y - 5, 1, 4, hair); put(11, y - 5, 1, 4, hair); }
+      if (dir === 'd') { put(7, y - 3, 1, 1, INK); put(10, y - 3, 1, 1, INK); }
+    }
+    if (style === 3) put(6, y - 5, 6, 1, kit.b);
   } else {
     const run = typeof pose === 'number', f = run ? pose : -1, up = pose === 'cheer', kick = pose === 'kick';
     const bob = f === 1 || f === 3 ? 1 : 0, y = 8 - bob;
@@ -107,7 +126,14 @@ function paint({ kit, skin, hair, style }, dir, pose) {
   rx.translate(w / 2, h / 2); rx.rotate(dir === 'd' ? Math.PI / 2 : -Math.PI / 2); rx.drawImage(c, -w / 2, -h / 2);
   return r;
 }
-const makeLook = (kit, s, hr, style) => ({ id: [kit.a, kit.b, kit.pat, s, hr, style, ''].join(), kit, skin: SKIN[s], hair: HAIR[hr], style });
+const makeLook = (kit, s, hr, style) => ({ id: [kit.a, kit.b, kit.s, kit.pat, kit.read ? 1 : 0, s, hr, style, ''].join(), kit, skin: SKIN[s], hair: HAIR[hr], style });
+// Match kits: plain shirts, one team strong and one pale (or navy, if yours is already pale), so you can tell sides by brightness alone.
+const mixC = (c, d, u) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - u) + parseInt(d.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('');
+const bright = c => [.3, .59, .11].reduce((n, w, i) => n + w * parseInt(c.slice(1 + i * 2, 3 + i * 2), 16), 0);
+const worn = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), m = (v[0] + v[1] + v[2]) / 3; return '#' + v.map(x => Math.round((x * .84 + m * .16) * .94 + 8).toString(16).padStart(2, '0')).join(''); };
+const homeKit = (k, old) => { const a = old ? worn(k.a) : k.a; return { ...k, a, s: shade(a, .5), pat: 'plain', read: true }; };
+const awayKit = (k, us) => { const navy = bright(us.a) > 165; return { ...k, a: navy ? mixC(k.a, '#141c4a', .82) : mixC(k.a, '#f4f6ff', .84), s: navy ? '#0d1230' : shade(k.a, .8), pat: 'plain', read: true }; };
+function dress(look, kit) { return { ...look, kit, id: look.id + '|' + kit.a + kit.s }; } // same face, match shirt
 const newLook = kit => makeLook(kit, Math.random() * SKIN.length | 0, Math.random() * HAIR.length | 0, Math.random() * 4 | 0);
 
 /* ---- tiny lettering for the boards ---- */
@@ -126,11 +152,13 @@ const VENUE = [
   { back: '#5a9a4c', row: '#508c44', turf: ['#54ae4b', '#5cb652'], crowd: .28, mud: 130, wild: true, plank: '#fff8ea', ads: true, mesh: false },
   { back: '#3a2147', row: '#2b1735', turf: ['#4fae4a', '#5abb50'], crowd: .75, mud: 60, ads: true, mesh: true },
   { back: '#2a2e52', row: '#1d2040', turf: ['#47a84a', '#55b854'], crowd: .95, mud: 30, ads: true, mesh: true, lights: true },
-  { back: '#151a3a', row: '#0d1028', turf: ['#3fa650', '#52ba5c'], crowd: 1, mud: 0, ads: true, mesh: true, lights: true, check: true, gold: true },
+  { back: '#151a3a', row: '#0d1028', turf: ['#3d9a4b', '#43a251'], crowd: 1, mud: 0, ads: true, mesh: true, lights: true, gold: true },
 ];
+let QUIET = true; // a calm pitch, so that only the players and the ball stand out
 function buildGround(k0, k1, venue, fill = 1) {
-  const V = venue === undefined ? { ...VENUE[2], crowd: .93, mud: 70 } : VENUE[venue];
+  let V = venue === undefined ? { ...VENUE[2], crowd: .93, mud: 70 } : VENUE[venue];
   const rnd = (s => () => ((s = s * 16807 % 2147483647) / 2147483647))(4242);
+  if (QUIET) V = { ...V, turf: V.turf.map((c, i) => ['#4a8f47', '#4e944b'][i]), check: false, mud: V.mud / 8 | 0 };
   groundBack = V.back;
   const c = mk(WW, WH), x = c.getContext('2d'), rect = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
   rect(0, 0, WW, WH, V.back);
@@ -158,10 +186,10 @@ function buildGround(k0, k1, venue, fill = 1) {
   for (let i = 0; i < 10; i++) rect(L + i * 56, T, 56, PH, V.turf[i % 2]);
   if (V.check) for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) rect(L + i * 56, T + j * 40, 56, 40, '#ffffff14');
   for (let i = 0; i < V.mud; i++) rect(L + rnd() * (PW - 8) | 0, T + rnd() * (PH - 3) | 0, 3 + rnd() * 5 | 0, 2, '#8a7a3c66');
-  for (let i = 0; i < 2600; i++) { const a = L + rnd() * PW | 0, b = T + rnd() * PH | 0; rect(a, b, rnd() < .3 ? 2 : 1, 1, rnd() < .5 ? '#46a044' : '#68c65a'); }
-  for (let i = 0; i < 70; i++) { const s = rnd() < .5 ? 20 : PW - 60; rect(L + s + rnd() * 40 | 0, CY - 40 + rnd() * 80 | 0, 3, 1, '#7fae4a'); }
+  for (let i = 0; i < (QUIET ? 500 : 2600); i++) { const a = L + rnd() * PW | 0, b = T + rnd() * PH | 0; rect(a, b, rnd() < .3 ? 2 : 1, 1, QUIET ? '#458942' : rnd() < .5 ? '#46a044' : '#68c65a'); }
+  for (let i = 0; i < 70; i++) { const s = rnd() < .5 ? 20 : PW - 60; rect(L + s + rnd() * 40 | 0, CY - 40 + rnd() * 80 | 0, 3, 1, QUIET ? '#5a9450' : '#7fae4a'); }
   // chalk
-  const chalk = '#eaf7dc', dot = (a, b) => rect(Math.round(a), Math.round(b), 2, 2, chalk);
+  const chalk = QUIET ? '#8fbd85' : '#eaf7dc', dot = (a, b) => rect(Math.round(a), Math.round(b), 2, 2, chalk);
   rect(L, T, PW, 2, chalk); rect(L, B - 2, PW, 2, chalk); rect(L, T, 2, PH, chalk); rect(R - 2, T, 2, PH, chalk); rect(CX - 1, T, 2, PH, chalk);
   for (let a = 0; a < 6.283; a += .02) dot(CX - 1 + Math.cos(a) * 44, CY - 1 + Math.sin(a) * 44);
   for (let a = -1.571; a < 1.571; a += .01) { dot(L + Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); dot(R - 2 - Math.cos(a) * 92, CY - 1 + Math.sin(a) * 92); }
@@ -169,7 +197,7 @@ function buildGround(k0, k1, venue, fill = 1) {
   // light: the boards and stands throw a soft shadow on the turf, and goalmouths are worn
   rect(L, T, PW, 7, '#00000022'); rect(L, T, PW, 3, '#00000022'); rect(L, T, 4, PH, '#00000018'); rect(L, B - 3, PW, 3, '#ffffff14');
   for (let a = L; a < R; a += 2) if (rnd() < .5) rect(a, T + 7, 1, 1 + rnd() * 2 | 0, '#00000022');
-  for (let i = 0; i < 46; i++) { const a = L + 6 + rnd() * (PW - 12) | 0, b = T + 12 + rnd() * (PH - 20) | 0; rect(a, b, 1, 2, '#3f8f40'); rect(a + 2, b - 1, 1, 3, '#3f8f40'); rect(a + 4, b, 1, 2, '#7fd06e'); }
+  for (let i = 0; i < (QUIET ? 0 : 46); i++) { const a = L + 6 + rnd() * (PW - 12) | 0, b = T + 12 + rnd() * (PH - 20) | 0; rect(a, b, 1, 2, '#3f8f40'); rect(a + 2, b - 1, 1, 3, '#3f8f40'); rect(a + 4, b, 1, 2, '#7fd06e'); }
   // boards
   rect(L - 6, T - 14, PW + 12, 14, INK); rect(L - 5, T - 13, PW + 10, 11, V.plank);
   const ads = [['HOT PIES', '#ff4d4d', '#fff8ea'], ['BOOT ROOM', '#fff8ea', '#2b1735'], ['HALF TIME TEA', '#2f6fe0', '#fff8ea'], ['TOP BINS', '#ffd02e', '#2b1735'], ['NUTMEG CO', '#432650', '#fff8ea'], ['PLAY THE WALL', '#fff8ea', '#e8412f']];
