@@ -306,9 +306,9 @@ function tick(dt, inp) {
     if (G.ctrl) { if (!busy(G.ctrl)) control(G.ctrl, inp, dt); else { G.ctrl.stam = Math.min(1, G.ctrl.stam + dt / 3.2); if (inp.passHit && !(G.owner && G.owner.t.human)) manualSwitch(); } }
   } else {
     G.st -= dt;
-    for (const p of G.all) { p.wx = p.wy = 0; const s = G.scorer; if (G.state === 'goal' && s && p.t === s.t && !p.gk && !busy(p)) { if (p === s) go(p, s.t.goalX - s.t.dir * 40, s.y < CY ? T + 22 : B - 22, 120); else go(p, s.x + (p.n - 2.5) * 14, s.y + (p.n % 2 ? 13 : -13), 110); } }
+    for (const p of G.all) { p.wx = p.wy = 0; const s = G.scorer; if (G.state === 'goal' && s && p.t === s.t && !p.gk && !busy(p)) { if (p === s) go(p, s.t.goalX - s.t.dir * 40, s.y < CY ? T + 22 : B - 22, 120); else go(p, s.x + (p.n - 2) * 16, s.y + (p.n % 2 ? 13 : -13), 110); } }
     if (G.state === 'goal') { if (G.st < PARTY - .1) G.slow = 1; if (G.t[0].human && G.st < PARTY - .3 && G.st > .1 && !G.wait && (inp.passHit || inp.shootHit)) G.st = 0; // skip the party
-      if (G.st <= 0) { if (G.golden || G.clock <= 0) { G.state = 'end'; G.st = .1; ev('end'); } else { kickoff(G.conceded); G.st = RESTART; } return; } }
+      if (G.st <= 0) { if (G.golden || G.clock <= 0) { G.state = 'end'; G.st = .1; ev('end'); } else { kickoff(G.conceded); G.st = RESTART; for (const f of G.fx) f.l = Math.min(f.l, .25); ev('restart'); } return; } }
     else if (G.st <= 0 && !G.done) { G.done = true; ev('done'); }
   }
   move(dt); ballTick(dt, inp, live);
@@ -411,7 +411,7 @@ function goalCheck() {
   const b = G.ball; let ti = -1; if (Math.abs(b.y - CY) < GH && b.z < GZ) { if (b.x > R + 4) ti = 0; if (b.x < L - 4) ti = 1; }
   if (ti < 0) return;
   const o = G.owner, by = G.last, own = by.t.i !== ti; if (o) { b.vx = o.t.dir * 90; b.vy = 0; G.owner = null; o.cool = 1; }
-  G.t[ti].score++; if (!ti) { if (G.rocket) G.rec.rockets++; if (G.rec.first < 0) G.rec.first = G.golden ? 0 : G.clock; if (!own) G.rec.by[by.n]++; } G.conceded = 1 - ti; G.state = 'goal'; G.st = PARTY; G.slow = .4; G.stop = .03 + F.flair * .08; G.shake = 4 + F.flair * 4; G.net[ti ? 0 : 1] = 1; G.excite = 1; G.charge = -1; G.target = null;
+  G.t[ti].score++; if (!ti) { if (G.rocket) G.rec.rockets++; if (G.rec.first < 0) G.rec.first = G.golden ? 0 : G.clock; if (!own) G.rec.by[by.n]++; } G.conceded = 1 - ti; G.state = 'goal'; G.st = PARTY; G.slow = .4; G.stop = .03 + F.flair * .08; G.shake = 4 + F.flair * 4; G.net[ti ? 0 : 1] = 1; G.netY = b.y; G.excite = 1; G.charge = -1; G.target = null;
   G.scorer = own ? G.t[ti].p.slice(1).sort((p, q) => dist(p, b) - dist(q, b))[0] : by; G.cheer = ti;
   const k = G.t[ti].kit; for (let i = 0; i < F.flair * 200; i++) G.fx.push({ x: b.x + rand(110, -110), y: b.y + rand(80, -80), z: rand(90, 20), vx: rand(60, -60), vy: rand(24, -24), vz: rand(80), l: LIFT > .75 ? rand(1.3, .6) : rand(2.8, 1), c: [k.a, k.b, '#fff8ea', '#ffd02e'][i % 4], conf: 1 });
   ev('goal', ti, own);

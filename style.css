@@ -32,7 +32,7 @@ button:disabled{background:var(--plum2);color:#b79ec4;cursor:default;box-shadow:
 #aim{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:var(--plum);padding:2px 12px 4px;font-size:19px;white-space:nowrap;clip-path:var(--notch)}
 #aim.yes{background:var(--buy)}#aim.no{opacity:.6;text-decoration:line-through}
 #hint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:var(--plum);padding:6px 14px 8px;white-space:nowrap;clip-path:var(--notch)}#hint:empty,.hasTouch #hint{display:none}
-#big{position:fixed;left:0;right:0;top:19%;display:flex;gap:0 .4em;align-items:baseline;justify-content:center;flex-wrap:wrap;padding:.02em 16px .1em;font-size:clamp(50px,8vw,104px);line-height:1;pointer-events:none;background:var(--band,var(--plum));color:var(--word,var(--chalk));border-block:6px solid var(--plum)}
+#big{position:fixed;left:0;right:0;top:62px;display:flex;gap:0 .4em;align-items:baseline;justify-content:center;flex-wrap:wrap;padding:.02em 16px .1em;font-size:clamp(46px,7vw,88px);line-height:1;pointer-events:none;background:var(--band,var(--plum));color:var(--word,var(--chalk));border-block:6px solid var(--plum)}
 #big:empty{display:none}#big small{color:inherit;font-size:.5em;line-height:1}
 #big.pop{animation:band .22s steps(6)}@keyframes band{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 #intro{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);background:var(--plum);border-block:6px solid var(--chalk);padding:16px 16px 20px;text-align:center;pointer-events:none;animation:band .25s steps(7)}
@@ -165,10 +165,16 @@ h2{font-size:clamp(44px,7vw,64px);line-height:.95}
  #path{font-size:12px;gap:2px}#path b{font-size:15px;min-height:16px}#tabs{gap:2px}#tabs button{font-size:18px;padding:2px 4px 5px;min-height:38px}.tr{font-size:16px;padding:1px 5px 5px;min-height:38px}.tr b{font-size:21px}.plot canvas{display:none}.plot{grid-template-columns:minmax(0,1fr)}.pro .who canvas{width:27px;height:33px}
  #home{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px 20px}h1{font-size:54px}#modes{grid-template-columns:1fr;gap:4px;margin-top:8px}#modes button{min-height:36px;font-size:20px}#teams canvas{width:36px;height:44px}#teams{gap:4px;margin-top:6px}#teams button{font-size:17px;padding:4px 0}#start{font-size:26px;margin-top:8px}.snd{margin-top:6px}.pane p{margin-top:4px;font-size:18px}
 }
-@media(prefers-reduced-motion:reduce){#big.pop,#wipe.go,#intro,#score strong.up{animation:none}.meter i{transition:none}}
+#panel{animation:rise .2s steps(5)}@keyframes rise{from{transform:translateY(28px);opacity:0}}
+#cup li{animation:row .16s steps(3) backwards}@keyframes row{from{transform:translateX(-14px);opacity:0}}
+#cup li:nth-child(2){animation-delay:.05s}#cup li:nth-child(3){animation-delay:.1s}#cup li:nth-child(4){animation-delay:.15s}#cup li:nth-child(5){animation-delay:.2s}#cup li:nth-child(6){animation-delay:.25s}#cup li:nth-child(n+7){animation-delay:.3s}
+@media(prefers-reduced-motion:reduce){#big.pop,#wipe.go,#intro,#score strong.up,#panel,#cup li{animation:none}.meter i{transition:none}}
 
 /* the scoreboard and goal banner grow up with the club */
 [data-lift=park] #score{background:#7a5a3a;clip-path:none;height:38px;font-size:23px}[data-lift=park] #score strong{background:#e8d3a4;color:#4a3420;height:38px;line-height:38px;font-size:28px}[data-lift=park] #score i{height:38px}
 [data-lift=park] #big{font-size:clamp(34px,4.6vw,60px)}
-[data-lift=world] #score strong{background:var(--gold)}[data-lift=world] #big{font-size:clamp(60px,9.5vw,126px)}
+[data-lift=world] #score strong{background:var(--gold)}[data-lift=world] #big{font-size:clamp(52px,8vw,100px)}
 .man.sub{opacity:.82}.rest{font-size:inherit;line-height:1;padding:5px 7px;margin:-5px 0 -5px 5px;background:none;box-shadow:none;clip-path:none;color:var(--gold,#ffd02e);text-decoration:underline;text-underline-offset:3px;min-height:0}
+.cabinet.empty canvas{filter:brightness(0) opacity(.45)}
+@media(max-width:480px){h1{font-size:17.2vw}h1 span{display:inline}}
+@media(max-height:520px){#big,[data-lift] #big{font-size:40px!important}}

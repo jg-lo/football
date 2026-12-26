@@ -98,7 +98,7 @@ function draw(time) {
   cx.fillStyle = '#12301a88';
   { const w = Math.max(2, 5 - (b.z / 14 | 0)); cx.fillRect(snap(b.rx) - (w >> 1) + snap(b.z * .3), snap(b.ry), w + 1, 2); }
   const c = G.ctrl;
-  if (c && G.state !== 'end') {
+  if (c && (G.state === 'play' || G.state === 'kick')) {
     if (G.target && G.target.t.human && G.targetT > .1 && !G.owner) { const q = collect(G.target); cx.fillStyle = '#fff8ea99'; for (const [i, j] of [[-5, 0], [5, 0], [0, -4], [0, 4]]) cx.fillRect(snap(q.x + i) - 1, snap(q.y + j) - 1, 2, 2); } // where your pass will be met
     { const x = snap(c.rx), y = snap(c.ry); cx.fillStyle = INK; cx.fillRect(x - 7, y - 5, 15, 11); cx.fillRect(x - 9, y - 3, 19, 7); cx.fillStyle = mark(); cx.fillRect(x - 6, y - 4, 13, 9); cx.fillRect(x - 8, y - 2, 17, 5); cx.fillStyle = '#4a8f47'; cx.fillRect(x - 5, y - 2, 11, 5); } // the one marker: a solid yellow ring
     if (G.owner === c && G.state === 'play') { const m = hyp(inp.x, inp.y), q = passOption(c, m > .2 ? inp.x / m : c.fx, m > .2 ? inp.y / m : c.fy); if (q) ring(q, '#ffd02e', 6); }
@@ -111,9 +111,12 @@ function draw(time) {
   // everyone, back to front
   const list = G.all.map(p => [p.ry, p]); list.push([b.ry + (G.owner && G.owner.fy < -.3 ? -2 : 1), null]); list.sort((m, n) => m[0] - n[0]);
   for (const [, p] of list) p ? drawPlayer(p, time) : drawBall(b);
-  drawGoal(cx, false, G.net[0]); drawGoal(cx, true, G.net[1]);
+  drawGoal(cx, false, G.net[0], G.netY); drawGoal(cx, true, G.net[1], G.netY); drawHits();
   for (const f of G.fx) { if (f.conf && f.l < .4 && f.l * 20 % 2 < 1) continue; cx.fillStyle = f.c; const z = f.conf && Math.sin(f.l * 14) > 0 ? 1 : 2; cx.fillRect(snap(f.x), snap(f.y - f.z), 2, z); }
   sky(time, ox, oy);
+  { // a quick dip to dark hides everyone walking back for kick-off
+    const last = G.state === 'goal' && !G.golden && G.clock > 0 && !G.demo, a = last && G.st < .12 ? 1 - G.st / .12 : dip / .18; if (a > 0) { cx.fillStyle = `rgba(43,23,53,${Math.ceil(clamp(a, 0, 1) * 4) / 4})`; cx.fillRect(ox - 1, oy - 1, VW + 2, VH + 2); }
+  }
   if (c && G.state !== 'goal' && G.state !== 'end') {
     const x = snap(c.rx), y = snap(c.ry) - 27 + (Math.sin(time * 7) > 0 ? 1 : 0);
     if (G.charge >= 0) {
@@ -137,6 +140,7 @@ let tagP = null, tagT = 0; // the name shows for a moment when control changes
 function drawPlayer(p, time) {
   const sp = hyp(p.vx, p.vy), side = p.side = Math.abs(p.fx) > Math.abs(p.fy) * (p.side ? .62 : 1); let dir = side ? 's' : p.fy > 0 ? 'd' : 'u', pose = sp > 14 ? (p.step | 0) % 4 : 'idle';
   const x = snap(p.rx), y = snap(p.ry);
+  if (p === G.ctrl ? G.owner === p && G.charge > .45 : p.wind > 0) pose = 'wind'; // leg back before a shot, theirs too
   if (p.act === 'kick' || p.lunge > 0) pose = 'kick'; // a planted foot warns you a tackle is coming
   if (p.act === 'slide' || p.act === 'down') pose = 'slide'; if (p.act === 'dive') pose = 'dive';
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }
@@ -157,10 +161,16 @@ function ballArt(b) { // round, lit from the top left, with a panel that rolls t
   const u2 = u > 0 ? u - 3 : u + 3, qx = Math.round(vx / v * u2 - vy / v * 2), qy = Math.round(vy / v * u2 + vx / v * 2); if (Math.abs(qx) < 3 && Math.abs(qy) < 3) R3(qx, qy, 1, 1, INK);
 }
 
+// a short white flash where a boot, glove or post meets the ball
+let sparks = [], dip = 0;
+const hit = (n, x = G.ball.x, y = G.ball.y - G.ball.z - 3) => { if (!still) sparks.push({ x, y, n, t: .09 }); };
+function drawHits() { for (const k of sparks) { const a = k.t > .045 ? k.n : k.n + 3, w = k.t > .045 ? 3 : 1, x = snap(k.x), y = snap(k.y); cx.fillStyle = '#fff8ea'; if (k.t > .045) cx.fillRect(x - 2, y - 2, 5, 5); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let q = a - w; q <= a; q++) cx.fillRect(x + i * q, y + j * q, 1, 1); for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) cx.fillRect(x + i * (a - 2), y + j * (a - 2), 1, 1); } }
+
 // flair: rings on big moments, and flames by the goal at the top
 let rings = [];
 const ringAt = (x, y, c, r = 34, l = .32) => { if (!still && LIFT > .75) rings.push({ x, y, c, r, l, t: 0 }); };
 function flareStep(dt) {
+  for (const k of sparks) k.t -= dt; sparks = sparks.filter(k => k.t > 0); dip = Math.max(0, dip - dt);
   for (const r of rings) r.t += dt; rings = rings.filter(r => r.t < r.l);
   if (LIFT > .75 && G.state === 'goal' && !still) { const gx = G.cheer ? L - 12 : R + 12; for (const y of [CY - 92, CY - 66, CY + 66, CY + 92]) for (let i = 0; i < 2; i++) if (G.fx.length < 420) G.fx.push({ x: gx + rand(3, -3), y, z: 1, vx: rand(10, -10), vy: 0, vz: rand(150, 80), l: rand(.5, .25), c: ['#ffd02e', '#ff7a2e', '#fff8ea', '#ff4d4d'][Math.random() * 4 | 0] }); }
 }
@@ -211,7 +221,7 @@ function begin(m, s0, s1, sq0, sq1) {
   lineup($('inPic'), G.t[0].p.map(p => p.look), G.t[1].p.map(p => p.look), 'idle', 'idle'); $('intro').hidden = false; hold = 1.9; keys.clear();
 }
 function newCup() { const l = TB.map((_, i) => i).filter(i => !clash(pick, i)).sort(() => Math.random() - .5); run = { team: pick, level, round: 0, opp: l.slice(0, 3), res: [] }; store.set('pf-cup', run); }
-function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('menu').classList.toggle('full', m === 'club'); $('hud').hidden = m === 'home' || m === 'club' || m === 'save'; $('club').hidden = m !== 'club'; $('save').hidden = true; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play' || m === 'club'; if (m !== 'play' && m !== 'pause') $('intro').hidden = true; $('intro').style.visibility = m === 'play' ? '' : 'hidden'; $('menu').classList.toggle('home', m === 'home'); $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
+function setMode(m) { mode = m; $('menu').hidden = m === 'play'; $('menu').classList.toggle('full', m === 'club'); $('hud').hidden = m === 'home' || m === 'club' || m === 'save'; $('club').hidden = m !== 'club'; $('save').hidden = true; $('home').hidden = m !== 'home'; $('panel').hidden = m === 'home' || m === 'play' || m === 'club'; if (m !== 'play' && m !== 'pause') $('intro').hidden = true; $('intro').style.visibility = m === 'play' ? '' : 'hidden'; $('menu').classList.toggle('home', m === 'home'); $('hint').style.display = m === 'play' ? '' : 'none'; $('touch').hidden = m !== 'play' || !document.body.classList.contains('hasTouch'); if (m !== 'play') { keys.clear(); tch.pass = tch.shoot = false; } }
 function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('pt').textContent = title; $('pp').textContent = text; $('p1').textContent = b1; $('p1').onclick = () => f1(); $('p2').textContent = b2; $('p2').onclick = () => f2();
   rows ??= run.opp.map((o, i) => [ROUNDS[i] + ': ' + TB[o].name, run.res[i] ? run.res[i].join(' - ') : i === run.round ? 'Up next' : '']);
@@ -219,7 +229,7 @@ function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('cup').classList.toggle('many', rows.length > 5);
   $('pc').hidden = mode === 'save'; lineup($('pc'), G.t[0].p.map(p => p.look), G.t[1].p.map(p => p.look), happy ? 'cheer' : 'idle', happy === false ? 'cheer' : 'idle'); if (happy) confetti(TB[M.a]); bigT = .01; $('opts').hidden = mode !== 'pause'; $('menu').scrollTop = 0;
 }
-const goHome = () => { endReplay(); calls = []; startDemo(); setMode('home'); home(); };
+const goHome = () => { if (mode !== 'home' && mode !== 'save') wipe(); endReplay(); calls = []; startDemo(); setMode('home'); home(); };
 function pauseGame(p) {
   if (p && G.state === 'end') return;
   if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', resume, M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') resume();
@@ -258,7 +268,7 @@ function endReplay() { rp = null; tape = []; if (G) G.wait = false; $('replay').
 
 /* ---- call-outs over the action ---- */
 let calls = [];
-const call = (t, c = '#fff8ea') => calls.push({ t, c, x: G.ball.x, y: G.ball.y - 26, l: .9 });
+const call = (t, c = '#fff8ea') => calls.push({ t, c, x: G.ball.x, y: G.ball.y - 40, l: .9 });
 function drawCalls(dt) {
   calls = calls.filter(k => (k.l -= dt) > 0);
   for (const k of calls) { const w = k.t.length * 4, x = snap(clamp(k.x - w / 2, L, R - w)), y = snap(Math.max(T + 4, k.y - (still ? 0 : (.9 - k.l) * 12))); cx.fillStyle = INK; cx.fillRect(x - 3, y - 3, w + 5, 11); cx.fillStyle = k.c; cx.fillRect(x - 2, y - 2, w + 3, 9); tiny(cx, k.t, x, y, INK); }
@@ -274,10 +284,13 @@ function finish() {
   } else panel(`${a} - ${b}, you lost`, stat + ' You can replay this round.', 'Rematch', startMatch, 'Menu', goHome, undefined, false);
   setTimeout(() => { if (mode === 'over') $('p1').focus(); }, 700); // so a held shoot key can't skip the result
 }
+const HIT = { kick: 7, rocket: 11, save: 9, post: 8, tackle: 7 };
 function events() {
   for (const [n, a, own] of G.ev) {
     if (n === 'done') { if (G.demo) startDemo(); else finish(); return; }
     if (G.demo) continue;
+    if (n === 'restart') { dip = .18; camReset(); sparks = []; continue; }
+    if (HIT[n]) hit(HIT[n]);
     if (n === 'goal') { SFX.goal(a === 0); ringAt(G.ball.x, G.ball.y, '#ffd02e', 120, .6); ringAt(G.ball.x, G.ball.y, '#fff8ea', 70, .45); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1, TB[a ? M.b : M.a].a); hud(); if (!a && !still && G.golden) { G.wait = true; tail = 14; } }
     else if (n === 'golden') { big('Golden goal', 'Next one wins', 1.6, '#ffd02e'); SFX.whistle(2); }
     else if (n === 'end') { big('Full time', '', 1.4); SFX.whistle(3); }

@@ -146,7 +146,7 @@ function endSeason() {
   if (pos === 1) club.honours.push({ k: 'league', d: lvl(), n: s.n });
   add(`Prize for finishing ${ord(pos)}`, Math.round([140, 90, 50, 35, 25, 15][pos - 1] * (1 + div * 1.2)));
   const star = [...club.squad].sort((x, y) => (y.sg || 0) - (x.sg || 0) || rate(y) - rate(x))[0], k = any(statsOf(star));
-  star.st[k] = Math.min(99, star.st[k] + 3); rows.push([`Player of the season: ${star.name}, ${star.sg || 0} goals`, `${STAT[k][0]} +3`]);
+  star.st[k] = Math.min(99, star.st[k] + 3); rows.push([`Player of the season: ${star.name}, ${star.sg || 0} goal${star.sg === 1 ? '' : 's'}`, `${STAT[k][0]} +3`]);
   const cupLine = s.cupWon ? 'Cup winners' : s.entered ? `Cup: out in the ${ROUND[s.round]}` : 'Joined too late for the cup', cup = s.cupWon ? 'Won the cup' : cupLine;
   club.history.unshift({ n: s.n, d: div, pos, cup: cupLine }); club.history.length = Math.min(club.history.length, 12);
   let title = `Season ${s.n}: ${ord(pos)}`, text = pos === 1 ? `Champions of the ${divName(div)}! ` : `${cup}. `;
@@ -188,13 +188,13 @@ function leagueTab() {
   return [tb, h('p', 'ask', `${spots() === 2 ? 'Top two go up' : 'The champions go up'}. This season's cup is the ${cupName()}.`)];
 }
 function cupsTab() {
-  if (!club.honours.length && !club.history.length) return [h('p', 'ask', 'The cabinet is empty. Win a league or a cup to fill it.')];
   const METAL = ['#c98a5a', '#d5d9e0', '#ffd02e', '#8ff0ff', '#ff9ad5'];
-  const cab = h('div', 'cabinet', ...club.honours.map(o => { const cv2 = mk(24, 28), x = cv2.getContext('2d'), col = METAL[o.d], dk = shade(col, .72), r = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
+  const next = Math.min(club.div, 4), won = club.honours.length > 0; // an empty cabinet shows the two you could win next
+  const cab = h('div', won ? 'cabinet' : 'cabinet empty', ...(won ? club.honours : [{ k: 'league', d: next }, { k: 'cup', d: next }]).map(o => { const cv2 = mk(24, 28), x = cv2.getContext('2d'), col = METAL[o.d], dk = shade(col, .72), r = (a, b, w, hh, c) => { x.fillStyle = c; x.fillRect(a, b, w, hh); };
     if (o.k === 'cup') { r(6, 2, 12, 11, INK); r(2, 3, 20, 7, INK); r(4, 9, 16, 3, INK); r(8, 12, 8, 4, INK); r(10, 15, 4, 6, INK); r(7, 3, 10, 9, col); r(3, 4, 3, 5, col); r(18, 4, 3, 5, col); r(5, 5, 1, 3, INK); r(18, 5, 1, 3, INK); r(9, 12, 6, 3, col); r(11, 15, 2, 6, col); r(14, 3, 3, 9, dk); r(8, 4, 2, 6, '#fffb'); }
     else { r(5, 2, 14, 14, INK); r(7, 15, 10, 4, INK); r(9, 18, 6, 3, INK); r(6, 3, 12, 12, col); r(8, 15, 8, 3, col); r(10, 18, 4, 3, col); r(15, 3, 3, 12, dk); r(11, 5, 2, 8, '#fff'); r(9, 7, 6, 2, '#fff'); r(9, 11, 2, 2, '#fff'); r(13, 11, 2, 2, '#fff'); }
-    r(6, 21, 12, 6, INK); r(7, 22, 10, 4, '#8a5a3a'); r(9, 23, 6, 2, '#ffd02e'); return h('figure', '', cv2, h('figcaption', '', o.k === 'cup' ? CUPS[o.d] : DIVS[o.d], h('small', '', 'Season ' + o.n))); }));
-  return [club.honours.length ? cab : h('p', 'ask', 'No trophies yet.'), h('div', '', ...club.history.map(y => h('div', 'past', h('span', '', `Season ${y.n}: ${ord(y.pos)} in the ${divName(y.d)}`, h('small', '', y.cup)))))];
+    r(6, 21, 12, 6, INK); r(7, 22, 10, 4, '#8a5a3a'); r(9, 23, 6, 2, '#ffd02e'); return h('figure', '', cv2, h('figcaption', '', o.k === 'cup' ? CUPS[o.d] : DIVS[o.d], h('small', '', o.n ? 'Season ' + o.n : 'Not won yet'))); }));
+  return [cab, h('div', '', ...club.history.map(y => h('div', 'past', h('span', '', `Season ${y.n}: ${ord(y.pos)} in the ${divName(y.d)}`, h('small', '', y.cup)))))];
 }
 function squadTab() {
   const goals = p => p.goals === 1 ? '1 goal' : (p.goals || 0) + ' goals';
@@ -205,7 +205,7 @@ function squadTab() {
     h('span', 'who', face(p), h('span', '', p.name, note(p, i)), h('b', 'rank', String(rate(p)))),
     ...statsOf(p).map(k => { const v = p.st[k], cost = trainCost(v), b = h('button', 'tr', h('span', '', STAT[k][0]), h('b', '', String(v)), v > 98 ? h('em', '', 'Max') : h('em', 'coin', String(cost)), meter(v, k)); b.id = `tr-${i}-${k}`; b.title = STAT[k][1]; b.disabled = v > 98 || club.coins < cost; b.onclick = () => { sel = i; buy(cost, () => train(k)); }; return b; }))))];
 }
-function bringOn(i) { const q = club.squad; [q[i], q[SIDE]] = [q[SIDE], q[i]]; [folk[i], folk[SIDE]] = [folk[SIDE], folk[i]]; sel = i; saveClub(); drawClub(); pop(i, 'COMING ON!', true); SFX.ui(); }
+function bringOn(i) { const q = club.squad; [q[i], q[SIDE]] = [q[SIDE], q[i]]; [folk[i], folk[SIDE]] = [folk[SIDE], folk[i]]; sel = i; saveClub(); drawClub(); pop(i, 'COMING ON!', true); }
 function train(k) {
   const p = club.squad[sel], great = Math.random() < .13; let n = Math.max(1, Math.round(2.5 + club.fac.gym * .7 + rand(1, -1))); if (great) n *= 2;
   n = Math.min(99 - p.st[k], n); p.st[k] += n; pop(sel, `+${n} ${k}`.toUpperCase(), great); great ? SFX.great() : SFX.train();

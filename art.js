@@ -59,10 +59,11 @@ function paint({ kit, skin, hair, style }, dir, pose) {
       put(13, y, 3, 2, skin); put(15, y + 1, 2, 2, boot);
     }
   } else if (kit.read) { // match figures: same height, but mostly shirt, with a small head and no pattern
-    const run = typeof pose === 'number', f = run ? pose : -1, up = pose === 'cheer', kick = pose === 'kick', y = f === 1 || f === 3 ? 7 : 8, A = kit.a, D = shade(kit.a, .8), H = shade(kit.a, 1.14), Z = kit.s;
+    const run = typeof pose === 'number', f = run ? pose : -1, up = pose === 'cheer', kick = pose === 'kick', wind = pose === 'wind', y = f === 1 || f === 3 ? 7 : 8, A = kit.a, D = shade(kit.a, .8), H = shade(kit.a, 1.14), Z = kit.s;
     const foot = (x, len, back) => { put(x, y + 7, 3, len, back ? shade(Z, .75) : Z); put(x, y + 7 + len, 3, 2, boot); };
     if (dir === 's') {
       if (kick) { foot(5, 2, true); put(9, y + 7, 3, 2, Z); put(12, y + 6, 3, 2, Z); put(15, y + 5, 1, 3, boot); }
+      else if (wind) { put(4, y + 7, 3, 2, shade(Z, .75)); put(2, y + 6, 2, 3, boot); foot(9, 3); } // leg back, about to shoot
       else if (f === 0) { put(4, y + 7, 3, 2, shade(Z, .75)); put(3, y + 8, 2, 3, boot); put(10, y + 7, 3, 2, Z); put(12, y + 9, 3, 2, boot); }
       else if (f === 2) { put(10, y + 7, 3, 2, shade(Z, .75)); put(12, y + 9, 2, 2, boot); put(5, y + 7, 3, 2, Z); put(3, y + 8, 2, 3, boot); }
       else { foot(9, 3, true); foot(7, 3); }
@@ -70,7 +71,7 @@ function paint({ kit, skin, hair, style }, dir, pose) {
       if (up) { put(4, 2, 2, 7, A); put(12, 2, 2, 7, A); put(4, 1, 2, 2, skin); put(12, 1, 2, 2, skin); } else { const m = f === 0 ? 2 : f === 2 ? -2 : 0; put(8 + m, y + 2, 2, 3, D); put(8 + m, y + 5, 2, 1, skin); }
       put(6, y - 5, 6, 5, skin); put(5, y - 6, 7, 2, hair); put(5, y - 5, 2, style === 1 ? 5 : 3, hair); put(11, y - 3, 1, 1, INK);
     } else {
-      foot(6, kick || f === 0 ? 1 : 3, f === 0); foot(9, f === 2 ? 1 : 3, f === 2);
+      foot(6, kick || f === 0 ? 1 : 3, f === 0); foot(9, wind || f === 2 ? 1 : 3, wind || f === 2);
       put(5, y, 8, 7, A); put(11, y, 2, 7, D); put(6, y, 3, 2, H);
       if (up) { put(3, 2, 2, 7, A); put(13, 2, 2, 7, D); put(3, 1, 2, 2, skin); put(13, 1, 2, 2, skin); } else { const m = f === 0 ? 1 : 0, n = f === 2 ? 1 : 0; put(3, y + 1 - m, 2, 4, A); put(13, y + 1 - n, 2, 4, D); put(3, y + 5 - m, 2, 1, skin); put(13, y + 5 - n, 2, 1, skin); }
       put(6, y - 5, 6, 5, dir === 'u' ? hair : skin); put(6, y - 6, 6, 2, hair); if (style === 1) { put(6, y - 5, 1, 4, hair); put(11, y - 5, 1, 4, hair); }
@@ -264,10 +265,13 @@ function netCanvas() {
   return c;
 }
 const NET = netCanvas();
-function drawGoal(x, right, shake) {
+function drawGoal(x, right, shake, hitY) { // the net bulges where the ball went in
   const gx = right ? R - 1 : L, y0 = CY - GH - GZ;
   x.save(); if (right) { x.translate(gx + 1, 0); x.scale(-1, 1); } else x.translate(gx + 1, 0);
-  x.drawImage(NET, -GD - 1 - (shake > .1 ? Math.round(Math.abs(Math.sin(shake * 30)) * shake * 6) : 0), y0);
+  if (shake > .06) for (let y = 0; y < NET.height; y += 3) {
+    const near = Math.max(0, 1 - Math.abs(y0 + y - hitY + 6) / 30), push = Math.round(near * near * (3 - 2 * near) * shake * 13 + Math.sin(shake * 34 + y * .2) * shake * 1.4);
+    x.drawImage(NET, 0, y, NET.width, 3, -GD - 1 - Math.max(0, push), y0 + y, NET.width + Math.max(0, push), 3);
+  } else x.drawImage(NET, -GD - 1, y0);
   const bar = (a, b, w, h) => { x.fillStyle = INK; x.fillRect(a - 1, b - 1, w + 2, h + 2); x.fillStyle = '#fff'; x.fillRect(a, b, w, h); x.fillStyle = '#c3cbd8'; x.fillRect(a, b, 1, h); };
   bar(-2, y0, 3, GH * 2 + GZ);
   x.restore();
