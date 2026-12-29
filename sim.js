@@ -18,7 +18,7 @@ let G = null;
 
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
-    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0 };
+    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0 };
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
@@ -95,7 +95,7 @@ function take(p) {
   b.vx = b.vy = b.vz = 0; for (const q of G.all) { q.contact = 0; q.lunge = 0; }
   p.tx = p.t.dir; p.ty = 0; p.gx = 0;
   if (p.gk) p.hold = 0;
-  if (p.t.human) setCtrl(p); autoSwitch(G.t[1 - p.t.i], true);
+  if (p.t.human) setCtrl(p); autoSwitch(G.t[1 - p.t.i], 24);
   ev('trap');
 }
 function slide(p, lx, ly) {
@@ -108,17 +108,23 @@ function slide(p, lx, ly) {
 const knock = (p, vx, vy) => { p.act = 'down'; p.at = .62; p.lunge = 0; p.vx = vx; p.vy = vy; p.wind = 0; if (p.t.ctrl === p) p.t.charge = -1; };
 
 /* ---- who you control ---- */
-function setCtrl(p) { const t = p.t; if (t.ctrl !== p) { t.ctrl = p; t.charge = -1; t.swT = 0; } }
-function autoSwitch(t, force) {
-  if (!t.human) return; const goal = { x: t.ownX, y: CY }, b = G.ball;
-  const cost = p => dist(p, b) + (dist(p, goal) > dist(b, goal) ? 28 : 0) + (p.act === 'down' ? 200 : 0);
-  let best = null, m = 1e9; for (const p of t.p) if (!p.gk && cost(p) < m) { m = cost(p); best = p; }
-  const c = t.ctrl; if (!c || c.gk || cost(c) > m + (force ? 14 : 70)) setCtrl(best);
+function setCtrl(p) { const t = p.t; if (t.ctrl !== p) { t.ctrl = p; t.charge = -1; t.swT = t.settle = 0; } }
+const threat = t => { const o = G.owner, k = G.target; return !o && k && k.t !== t ? collect(k) : o && o.t !== t ? { x: G.ball.x + o.vx * .2, y: G.ball.y + o.vy * .2 } : G.ball; }; // where the trouble is: the receiver when a pass is on its way
+const guard = (p, at) => dist(p, at) + (Math.abs(p.x - p.t.ownX) > Math.abs(at.x - p.t.ownX) ? 28 : 0) + (p.act === 'down' ? 200 : 0); // how well placed p is to deal with it, best is lowest
+function handOver(q) { const t = q.t; setCtrl(q); t.settle = .22; t.sx = t.inp ? t.inp.x : 0; t.sy = t.inp ? t.inp.y : 0; } // the new man keeps his stride for a moment, so a held stick doesn't yank him off line
+function autoSwitch(t, slack) {
+  if (!t.human) return; const at = threat(t), c = t.ctrl;
+  if (t.swT > 0 && !c.gk && c.act !== 'down') return; // you just got him, or chose him yourself: leave him with you for a while
+  let best = null, m = 1e9; for (const p of t.p) if (!p.gk) { const g = guard(p, at); if (g < m) { m = g; best = p; } }
+  if (best !== c && (!c || c.gk || guard(c, at) > m + slack)) { handOver(best); t.swT = .4; }
 }
-const nextUp = t => { const b = G.ball; return t.p.filter(p => !p.gk && p !== t.ctrl && p.act !== 'down').sort((a, c) => dist(a, b) - dist(c, b))[0]; };
-function manualSwitch(t) {
-  const q = nextUp(t);
-  if (q) { setCtrl(q); t.swT = 1.2; ev('switch'); }
+function manualSwitch(t) { // the best placed defender on the side you are holding, or the best placed of all
+  const c = t.ctrl, at = threat(t), m = t.inp ? hyp(t.inp.x, t.inp.y) : 0; let best = null, bs = 1e9;
+  for (const p of t.p) if (!p.gk && p !== c && p.act !== 'down') {
+    const cos = m > .2 ? ((p.x - c.x) * t.inp.x + (p.y - c.y) * t.inp.y) / (m * (dist(p, c) || 1)) : 0, s = guard(p, at) - cos * 60 + (m > .2 && cos < .3 ? 1000 : 0);
+    if (s < bs) { bs = s; best = p; }
+  }
+  if (best) { handOver(best); t.swT = 1.2; ev('switch'); }
 }
 function control(p, inp, dt) {
   const t = p.t;
@@ -129,7 +135,8 @@ function control(p, inp, dt) {
   const sp = (spr ? SPRINT : RUN) * (has ? .93 : 1) * (p.spurt > 0 ? (spr ? 1.1 : 1.3) : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
   if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, SPRINT); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
-  else { p.wx = ix * sp; p.wy = iy * sp; }
+  else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
+  else { t.settle = 0; p.wx = ix * sp; p.wy = iy * sp; }
   if (inp.passHit || inp.shootHit) { t.buf = inp.passHit ? 'pass' : 'shoot'; t.bufT = .3; }
   if (has) {
     if (t.buf === 'pass') { t.buf = ''; if (inp.pass && p.hold > .06) t.pc = 0; else { pass(p, passOption(p, ax, ay), ax, ay); return; } }
@@ -302,7 +309,7 @@ function tick(dt, inp, inp2) { // inp2: the second player, when two people share
   if (live) {
     const o = G.owner; G.hist.push({ x: b.x, y: b.y, vx: o ? o.vx : b.vx, vy: o ? o.vy : b.vy }); if (G.hist.length > 60) G.hist.shift();
     if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
-    for (const t of G.t) if (t.ctrl && t.swT <= 0 && (G.owner ? G.owner.t !== t : !G.target)) autoSwitch(t, false);
+    for (const t of G.t) if (t.ctrl && t.swT <= 0) { if (G.owner ? G.owner.t !== t : !G.target) autoSwitch(t, 70); else if (G.target && G.target.t !== t && G.kt > .1) autoSwitch(t, 30); } // follow their pass while it travels
     think(G.t[0], dt); think(G.t[1], dt);
     for (const t of G.t) if (t.ctrl) { const c = t.ctrl; if (!busy(c)) control(c, t.inp, dt); else { c.stam = Math.min(1, c.stam + dt / 3.2); if (t.inp.passHit && !(G.owner && G.owner.t === t)) manualSwitch(t); } }
   } else {
@@ -345,7 +352,7 @@ function ballTick(dt, live) {
       if (p.act === 'slide' && d < 13 * (.6 + .4 * biteOf(p)) && !p.hit) {
         if (p.t.human) G.rec.slides++;
         p.hit = 1; G.owner = null; G.last = p; calm(); b.vx = p.fx * 150 + rand(30, -30); b.vy = p.fy * 150 + rand(30, -30); b.vz = 30; o.cool = .6; p.cool = 0; p.at = Math.min(p.at, .12);
-        knock(o, p.vx * .5, p.vy * .5); G.shake = 3; G.stop = .04; ev('tackle'); puff(b.x, b.y, 10, ['#68c65a', '#fff8ea', '#7a5a3a'], 60, 80); for (const t of G.t) autoSwitch(t, true); return;
+        knock(o, p.vx * .5, p.vy * .5); G.shake = 3; G.stop = .04; ev('tackle'); puff(b.x, b.y, 10, ['#68c65a', '#fff8ea', '#7a5a3a'], 60, 80); for (const t of G.t) autoSwitch(t, 14); return;
       }
       if (!busy(p) && p.cool <= 0 && d < (p.gk ? 11 : 9)) {
         const back = ((p.x - o.x) * o.fx + (p.y - o.y) * o.fy) / (dist(p, o) || 1) < .1, fast = hyp(o.vx, o.vy) > 112; // your body is in the way, or you are sprinting with it loose

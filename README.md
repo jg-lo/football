@@ -9,7 +9,7 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Move |
-| J or Z | Tap to pass, hold to pass into space, switch player |
+| J or Z | Tap to pass, hold to pass into space. When defending, switch to the player on the side you hold |
 | K or X | Hold to shoot, tap to tackle |
 | Shift or L | Sprint |
 
