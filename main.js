@@ -4,11 +4,11 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
 const ROUNDS = ['Quarter-final', 'Semi-final', 'Final'], LEVELS = ['Easy', 'Normal', 'Hard'];
 
 /* ---- view: whole art pixels at any window size ---- */
-let VW, VH, S, wide = store.get('pf-view', 1);
+let VW, VH, S, wide = store.get('pf-view', 1), shared = false; // shared: two players need to see the whole pitch, whatever the setting
 function fit() {
   const d = devicePixelRatio || 1, w = innerWidth * d, h = innerHeight * d;
   const room = Math.min(w / 600, h / 345), whole = room < 2 ? Math.round(room) : Math.floor(room); // both goals and both touchlines in view
-  S = wide && whole >= d ? whole : Math.max(1, Math.round(Math.sqrt(w * h / (530 * 300))), Math.ceil(w / WW), Math.ceil(h / WH));
+  S = shared && whole ? whole : wide && whole >= d ? whole : Math.max(1, Math.round(Math.sqrt(w * h / (530 * 300))), Math.ceil(w / WW), Math.ceil(h / WH));
   cv.width = Math.round(w); cv.height = Math.round(h); VW = cv.width / S; VH = cv.height / S; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; cx.imageSmoothingEnabled = false;
 }
 addEventListener('resize', fit); fit();
@@ -35,31 +35,42 @@ function camStep(dt) {
 }
 
 /* ---- input ---- */
-const inp = blankInput(), keys = new Set(), tch = { x: 0, y: 0, pass: false, shoot: false };
+const inp = blankInput(), inp2 = blankInput(), INPUTS = [inp, inp2], keys = new Set(), tch = { x: 0, y: 0, pass: false, shoot: false };
 const MAP = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], pass: ['KeyJ', 'KeyZ'], shoot: ['KeyK', 'KeyX', 'Space'], sprint: ['ShiftLeft', 'ShiftRight', 'KeyL', 'KeyC'] };
-const used = new Set(Object.values(MAP).flat());
-const on = k => MAP[k].some(c => keys.has(c));
+const DUO = [ // two people on one keyboard, a hand's width apart
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], pass: ['KeyF'], shoot: ['KeyG'], sprint: ['ShiftLeft'] },
+  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], pass: ['KeyK'], shoot: ['KeyL'], sprint: ['ShiftRight'] }];
+const used = new Set([MAP, ...DUO].flatMap(m => Object.values(m).flat()));
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'KeyM' && !e.repeat) toggleMute(); if (e.code === 'KeyV' && !e.repeat) toggleView();
-  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && (mode === 'play' || mode === 'pause')) { pauseGame(mode === 'play'); return; }
+  noShift(e); if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const near = mode === 'play' && M.duo; // these sit right beside the two players' keys
+  if (e.code === 'KeyM' && !e.repeat && !near) toggleMute(); if (e.code === 'KeyV' && !e.repeat && !shared) toggleView();
+  if ((e.code === 'Escape' || e.code === 'KeyP' && !near) && !e.repeat && (mode === 'play' || mode === 'pause')) { pauseGame(mode === 'play'); return; }
   if (mode !== 'play' || !used.has(e.code)) return;
   e.preventDefault(); if (!e.repeat) keys.add(e.code); initSound();
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => { keys.delete(e.code); noShift(e); });
+const noShift = e => { if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); } }; // some systems swallow one release when both are held
 addEventListener('blur', () => { keys.clear(); if (mode === 'play') pauseGame(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pauseGame(true); });
-function readInput() {
-  let x = on('right') - on('left') + tch.x, y = on('down') - on('up') + tch.y, p = on('pass') || tch.pass, s = on('shoot') || tch.shoot, r = on('sprint') || hyp(tch.x, tch.y) > .92;
-  let pads = []; try { pads = navigator.getGamepads(); } catch {}
-  for (const g of pads) if (g && g.buttons.length > 7) {
+const padList = () => { try { return [...navigator.getGamepads()].filter(g => g && g.buttons.length > 7); } catch { return []; } };
+function readInto(o, map, pads, touch) {
+  const on = k => map[k].some(c => keys.has(c));
+  let x = on('right') - on('left'), y = on('down') - on('up'), p = on('pass'), s = on('shoot'), r = on('sprint');
+  if (touch) { x += tch.x; y += tch.y; p = p || tch.pass; s = s || tch.shoot; r = r || hyp(tch.x, tch.y) > .92; }
+  for (const g of pads) {
     const b = i => g.buttons[i] && g.buttons[i].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
     if (hyp(ax, ay) > .25) { x += ax; y += ay; } x += b(15) - b(14) || 0; y += b(13) - b(12) || 0; p = p || b(0); s = s || b(1) || b(2); r = r || b(5) || b(7);
   }
   const m = hyp(x, y); if (m > 1) { x /= m; y /= m; }
-  if (p && !inp.pass) inp.passHit = true; if (s && !inp.shoot) inp.shootHit = true;
-  Object.assign(inp, { x, y, pass: !!p, shoot: !!s, sprint: !!r });
+  if (p && !o.pass) o.passHit = true; if (s && !o.shoot) o.shootHit = true;
+  Object.assign(o, { x, y, pass: !!p, shoot: !!s, sprint: !!r });
 }
+function readInput() { // two players: one gamepad goes to player 2, a second one to player 1
+  const pads = padList(); if (!M.duo) return readInto(inp, MAP, pads, true);
+  const own = pads.length > 1 ? [[pads[0]], [pads[1]]] : [[], pads]; INPUTS.forEach((o, i) => readInto(o, DUO[i], own[i], false));
+}
+const anyHit = () => INPUTS.some(o => o.passHit || o.shootHit), clearHits = () => { for (const o of INPUTS) o.passHit = o.shootHit = false; };
 // touch: floating stick on the left, two buttons on the right
 let stickId = null, sx = 0, sy = 0;
 const stick = $('stick'), nub = stick.firstElementChild;
@@ -97,12 +108,11 @@ function draw(time) {
   for (const p of G.all) { const x = snap(p.rx), y = snap(p.ry);  cx.fillRect(x - 6, y - 2, 13, 5); cx.fillRect(x - 4, y - 3, 9, 7); }
   cx.fillStyle = '#12301a88';
   { const w = Math.max(2, 5 - (b.z / 14 | 0)); cx.fillRect(snap(b.rx) - (w >> 1) + snap(b.z * .3), snap(b.ry), w + 1, 2); }
-  const c = G.ctrl;
-  if (c && (G.state === 'play' || G.state === 'kick')) {
-    if (G.target && G.target.t.human && G.targetT > .1 && !G.owner) { const q = collect(G.target); cx.fillStyle = '#fff8ea99'; for (const [i, j] of [[-5, 0], [5, 0], [0, -4], [0, 4]]) cx.fillRect(snap(q.x + i) - 1, snap(q.y + j) - 1, 2, 2); } // where your pass will be met
-    { const x = snap(c.rx), y = snap(c.ry); cx.fillStyle = INK; cx.fillRect(x - 7, y - 5, 15, 11); cx.fillRect(x - 9, y - 3, 19, 7); cx.fillStyle = mark(); cx.fillRect(x - 6, y - 4, 13, 9); cx.fillRect(x - 8, y - 2, 17, 5); cx.fillStyle = '#4a8f47'; cx.fillRect(x - 5, y - 2, 11, 5); } // the one marker: a solid yellow ring
-    if (G.owner === c && G.state === 'play') { const m = hyp(inp.x, inp.y), q = passOption(c, m > .2 ? inp.x / m : c.fx, m > .2 ? inp.y / m : c.fy); if (q) ring(q, '#ffd02e', 6); }
-    if (G.charge >= 0 && G.owner === c) aimMark(c, b, time);
+  if (G.state === 'play' || G.state === 'kick') for (const { ctrl: c, inp = blankInput(), charge } of G.t) if (c) {
+    if (G.target && G.target.t === c.t && G.targetT > .1 && !G.owner) { const q = collect(G.target); cx.fillStyle = '#fff8ea99'; for (const [i, j] of [[-5, 0], [5, 0], [0, -4], [0, 4]]) cx.fillRect(snap(q.x + i) - 1, snap(q.y + j) - 1, 2, 2); } // where your pass will be met
+    { const x = snap(c.rx), y = snap(c.ry); cx.fillStyle = INK; cx.fillRect(x - 7, y - 5, 15, 11); cx.fillRect(x - 9, y - 3, 19, 7); cx.fillStyle = mark(c.t); cx.fillRect(x - 6, y - 4, 13, 9); cx.fillRect(x - 8, y - 2, 17, 5); cx.fillStyle = '#4a8f47'; cx.fillRect(x - 5, y - 2, 11, 5); } // the one marker: a solid yellow ring
+    if (G.owner === c && G.state === 'play') { const m = hyp(inp.x, inp.y), q = passOption(c, m > .2 ? inp.x / m : c.fx, m > .2 ? inp.y / m : c.fy); if (q) ring(q, M.duo ? mark(c.t) : '#ffd02e', 6); }
+    if (charge >= 0 && G.owner === c) aimMark(c, b, time, inp);
   }
   drawRings(); if (LIFT < .25) dog(time);
   // ball trail
@@ -117,36 +127,41 @@ function draw(time) {
   { // a quick dip to dark hides everyone walking back for kick-off
     const last = G.state === 'goal' && !G.golden && G.clock > 0 && !G.demo, a = last && G.st < .12 ? 1 - G.st / .12 : dip / .18; if (a > 0) { cx.fillStyle = `rgba(43,23,53,${Math.ceil(clamp(a, 0, 1) * 4) / 4})`; cx.fillRect(ox - 1, oy - 1, VW + 2, VH + 2); }
   }
-  if (c && G.state !== 'goal' && G.state !== 'end') {
+  if (G.state !== 'goal' && G.state !== 'end') for (const { ctrl: c, charge } of G.t) if (c) {
     const x = snap(c.rx), y = snap(c.ry) - 27 + (Math.sin(time * 7) > 0 ? 1 : 0);
-    if (G.charge >= 0) {
-      const w = 26, u = Math.min(1, G.charge / 1.12), [lo, hi] = sweet(c), a = lo / 1.12, z = hi / 1.12, hot = G.charge >= lo && G.charge <= hi;
+    if (charge >= 0) {
+      const w = 26, u = Math.min(1, charge / 1.12), [lo, hi] = sweet(c), a = lo / 1.12, z = hi / 1.12, hot = charge >= lo && charge <= hi;
       cx.fillStyle = INK; cx.fillRect(x - 14, y - 1, w + 2, 6); cx.fillStyle = '#6b4a80'; cx.fillRect(x - 13, y, w, 4); cx.fillStyle = '#fff'; cx.fillRect(x - 13 + Math.round(a * w), y, Math.round((z - a) * w), 4);
       cx.fillStyle = hot ? '#ffd02e' : '#ff4d4d'; cx.fillRect(x - 13, y + 1, Math.round(u * w), 2);
-    } else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = mark(); cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
-    if (c !== tagP) { tagP = c; tagT = time; } if (c.name && G.charge < 0 && time - tagT < .9) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
+    } else if (M && M.duo) duoTag(c, y); else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = mark(c.t); cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
+    if (c !== tagP) { tagP = c; tagT = time; } if (c.name && charge < 0 && time - tagT < .9) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
     if (c.stam < .98) { cx.fillStyle = INK; cx.fillRect(x - 7, snap(c.ry) + 5, 15, 4); cx.fillStyle = c.stam < .25 ? '#ff4d4d' : '#8ff0ff'; cx.fillRect(x - 6, snap(c.ry) + 6, Math.round(13 * c.stam), 2); }
   }
 }
-function aimMark(c, b, time) { // dots to a target in the goalmouth
+function duoTag(c, y) { // P1 and P2 over the two players in control, nudged apart when they meet
+  const o = G.t[1 - c.t.i].ctrl, close = o && Math.abs(o.rx - c.rx) < 13 && Math.abs(o.ry - c.ry) < 12, x = snap(c.rx) + (close ? (c.rx - o.rx || c.t.i - .5) < 0 ? -6 : 6 : 0);
+  cx.fillStyle = INK; cx.fillRect(x - 6, y - 7, 12, 10); cx.fillRect(x - 2, y + 3, 4, 2); cx.fillStyle = mark(c.t); cx.fillRect(x - 5, y - 6, 10, 8); cx.fillRect(x - 1, y + 2, 2, 2); tiny(cx, 'P' + (c.t.i + 1), x - 3, y - 5, INK);
+}
+function aimMark(c, b, time, inp) { // dots to a target in the goalmouth
   const m = hyp(inp.x, inp.y), ax = m > .2 ? inp.x / m : c.fx, iy = m > .2 ? inp.y / Math.max(1, m) : 0; if (ax * c.t.dir < -.35 || Math.abs(c.t.goalX - c.x) > 400) return;
   const tx = c.t.goalX, ty = CY + iy * GH * .84, d = hyp(tx - b.rx, ty - b.ry), run = still ? 0 : time * 40 % 12;
   cx.fillStyle = '#fff8ea88'; for (let q = 14 + run; q < d - 8; q += 12) cx.fillRect(snap(b.rx + (tx - b.rx) * q / d), snap(b.ry + (ty - b.ry) * q / d), 2, 2);
   const x = snap(tx) - 1, y = snap(ty) - 6; for (const [col, g] of [[INK, 1], ['#ffd02e', 0]]) { cx.fillStyle = col; for (const [i, j, w, h] of [[-7, -7, 5, 2], [-7, -7, 2, 5], [4, -7, 5, 2], [7, -7, 2, 5], [-7, 7, 5, 2], [-7, 4, 2, 5], [4, 7, 5, 2], [7, 4, 2, 5], [0, 0, 2, 2]]) cx.fillRect(x + i - g, y + j - g, w + g * 2, h + g * 2); }
 }
 function ring(p, col, r) { const x = snap(p.rx), y = snap(p.ry); cx.fillStyle = col; cx.fillRect(x - r + 3, y - 4, r * 2 - 6, 1); cx.fillRect(x - r + 3, y + 4, r * 2 - 6, 1); for (const s of [-1, 1]) { cx.fillRect(x + s * r - (s > 0 ? 1 : 0), y - 2, 1, 5); cx.fillRect(x + s * (r - 2) - (s > 0 ? 1 : 0), y - 3, 2, 1); cx.fillRect(x + s * (r - 2) - (s > 0 ? 1 : 0), y + 3, 2, 1); } }
-const mark = () => M && !G.demo && TB[M.a].g === 'gold' ? '#7df3ff' : '#ffe14a'; // the marker must never match your shirts
+const mark = t => M && !G.demo && M.duo ? duoCol(t.i) : M && !G.demo && TB[M.a].g === 'gold' ? '#7df3ff' : '#ffe14a'; // the marker must never match your shirts
+const duoCol = i => i ? '#7df3ff' : TB[M.a].g === 'gold' ? '#ffffff' : '#ffe14a';
 let tagP = null, tagT = 0; // the name shows for a moment when control changes
 function drawPlayer(p, time) {
   const sp = hyp(p.vx, p.vy), side = p.side = Math.abs(p.fx) > Math.abs(p.fy) * (p.side ? .62 : 1); let dir = side ? 's' : p.fy > 0 ? 'd' : 'u', pose = sp > 14 ? (p.step | 0) % 4 : 'idle';
   const x = snap(p.rx), y = snap(p.ry);
-  if (p === G.ctrl ? G.owner === p && G.charge > .45 : p.wind > 0) pose = 'wind'; // leg back before a shot, theirs too
+  if (p === p.t.ctrl ? G.owner === p && p.t.charge > .45 : p.wind > 0) pose = 'wind'; // leg back before a shot, theirs too
   if (p.act === 'kick' || p.lunge > 0) pose = 'kick'; // a planted foot warns you a tackle is coming
   if (p.act === 'slide' || p.act === 'down') pose = 'slide'; if (p.act === 'dive') pose = 'dive';
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }
   const hop = pose === 'cheer' && sp < 14 && !still ? Math.round(Math.abs(Math.sin(time * 9 + p.n)) * 5) : 0, im = sprite(p.look, dir, pose), flip = dir === 's' && p.fx < 0;
   cx.save(); cx.translate(x, y - hop); if (flip) cx.scale(-1, 1);
-  if (LIFT > .75 && sp > 128 && p === G.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
+  if (LIFT > .75 && sp > 128 && p === p.t.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
   if (pose === 'slide' || pose === 'dive') cx.drawImage(im, -12, -17); else cx.drawImage(im, -9, -20);
   cx.restore();
   if (p.act === 'down') { cx.fillStyle = '#ffd02e'; for (let i = 0; i < 3; i++) cx.fillRect(Math.round(x - 3 + Math.cos(time * 9 + i * 2.1) * 7), Math.round(y - 17 + Math.sin(time * 9 + i * 2.1) * 2), 2, 2); }
@@ -212,12 +227,14 @@ function startMatch() {
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }
+function share(on) { if (shared !== on) { shared = on; fit(); } $('view').hidden = on; }
 function begin(m, s0, s1, sq0, sq1) {
-  setLift(m.lift ?? .5); M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, true, sq0, sq1);
+  share(!!m.duo);
+  setLift(m.lift ?? .5); M = m; buildGround(TB[m.a], TB[m.b], m.venue, m.fill); newMatch(TB[m.a], TB[m.b], s0, s1, m.duo ? 2 : true, sq0, sq1);
   const kits = dressAll(TB[m.a], TB[m.b]);
-  [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = kits[i].a; $('n' + i).textContent = innerWidth > 900 ? TB[t].name : TB[t].tag; });
+  [m.a, m.b].forEach((t, i) => { $('c' + i).style.background = kits[i].a; $('n' + i).textContent = (m.duo ? 'P' + (i + 1) + ' ' : '') + (innerWidth > 900 ? TB[t].name : TB[t].tag); });
   endReplay(); calls = []; hold = 0; wipe(); setMode('play'); camReset(); hud();
-  $('inTitle').textContent = m.title; $('inA').textContent = TB[m.a].name; $('inB').textContent = TB[m.b].name; $('inText').textContent = m.small || 'First to lead after 90 seconds. A draw goes to a golden goal.';
+  $('inTitle').textContent = m.title; $('touch').classList.toggle('off', !!m.duo); $('inA').textContent = TB[m.a].name; $('inB').textContent = TB[m.b].name; $('inText').textContent = m.small || 'First to lead after 90 seconds. A draw goes to a golden goal.';
   lineup($('inPic'), G.t[0].p.map(p => p.look), G.t[1].p.map(p => p.look), 'idle', 'idle'); $('intro').hidden = false; hold = 1.9; keys.clear();
 }
 function newCup() { const l = TB.map((_, i) => i).filter(i => !clash(pick, i)).sort(() => Math.random() - .5); run = { team: pick, level, round: 0, opp: l.slice(0, 3), res: [] }; store.set('pf-cup', run); }
@@ -229,10 +246,10 @@ function panel(title, text, b1, f1, b2, f2, rows, happy) {
   $('cup').classList.toggle('many', rows.length > 5);
   $('pc').hidden = mode === 'save'; lineup($('pc'), G.t[0].p.map(p => p.look), G.t[1].p.map(p => p.look), happy ? 'cheer' : 'idle', happy === false ? 'cheer' : 'idle'); if (happy) confetti(TB[M.a]); bigT = .01; $('opts').hidden = mode !== 'pause'; $('menu').scrollTop = 0;
 }
-const goHome = () => { if (mode !== 'home' && mode !== 'save') wipe(); endReplay(); calls = []; startDemo(); setMode('home'); home(); };
+const goHome = () => { if (mode !== 'home' && mode !== 'save') wipe(); endReplay(); calls = []; share(false); startDemo(); setMode('home'); home(); };
 function pauseGame(p) {
   if (p && G.state === 'end') return;
-  if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', resume, M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') resume();
+  if (p) { setMode('pause'); panel('Paused', M.title + ', ' + G.t[0].score + ' - ' + G.t[1].score + (M.small ? '. ' + M.small : ''), 'Resume', resume, M.club ? 'Walk off' : 'Quit to menu', M.club ? openClub : goHome, M.club || M.duo ? [] : undefined); $('p1').focus(); } else if (mode === 'pause') resume();
 }
 function resume() { setMode('play'); if (G.state === 'play' && $('intro').hidden) { hold = .7; big('Ready', '', .65); } }
 
@@ -256,12 +273,12 @@ function film() { // 60 pictures a second, just under two seconds
 function playReplay(dt, now) {
   if (!rp.i) { $('replay').hidden = false; $('hud').hidden = true; }
   rp.i += dt * 32; const f = rp.tape[Math.min(rp.i | 0, rp.tape.length - 1)];
-  if (rp.i >= rp.tape.length + 8 || inp.passHit || inp.shootHit) { endReplay(); G.st = .01; return false; }
-  const b = G.ball, was = { p: G.all.map(p => KEEP.map(k => p[k])), b: [b.x, b.y, b.z, b.vx, b.vy, b.roll], g: [G.state, G.ctrl, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] };
+  if (rp.i >= rp.tape.length + 8 || anyHit()) { endReplay(); G.st = .01; return false; }
+  const b = G.ball, was = { p: G.all.map(p => KEEP.map(k => p[k])), b: [b.x, b.y, b.z, b.vx, b.vy, b.roll], c: G.t.map(t => t.ctrl), g: [G.state, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] };
   const put = (p, v) => { G.all.forEach((q, i) => { KEEP.forEach((k, j) => q[k] = p[i][j]); q.ox = q.x; q.oy = q.y; }); [b.x, b.y, b.z, b.vx, b.vy, b.roll] = v; b.ox = b.x; b.oy = b.y; };
-  put(f.p, f.b); Object.assign(G, { state: 'play', ctrl: null, owner: f.o, rocket: f.r, trail: rp.trail, fx: [], stop: 0, shake: 0 });
+  put(f.p, f.b); for (const t of G.t) t.ctrl = null; Object.assign(G, { state: 'play', owner: f.o, rocket: f.r, trail: rp.trail, fx: [], stop: 0, shake: 0 });
   camStep(dt); draw(now);
-  put(was.p, was.b); [G.state, G.ctrl, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] = was.g;
+  put(was.p, was.b); G.t.forEach((t, i) => t.ctrl = was.c[i]); [G.state, G.owner, G.rocket, G.trail, G.fx, G.stop, G.shake] = was.g;
   return true;
 }
 function endReplay() { rp = null; tape = []; if (G) G.wait = false; $('replay').hidden = true; if (mode === 'play') $('hud').hidden = false; }
@@ -277,6 +294,7 @@ function wipe() { const w = $('wipe'); w.classList.remove('go'); void w.offsetWi
 function finish() {
   const [a, b] = G.t.map(t => t.score), won = a > b, stat = `Shots ${G.rec.shots.join(' - ')}. Saves ${G.rec.saves.join(' - ')}.`; setMode('over');
   if (M.club) clubResult();
+  else if (M.duo) duoResult(a, b, stat);
   else if (won) {
     run.res[run.round] = [a, b]; run.round++;
     if (run.round > 2) { store.set('pf-cup', null); SFX.cup(); panel('Champions!', `${TB[run.team].name} win the cup on ${LEVELS[run.level]}. ${stat}`, 'Play again', () => { newCup(); startMatch(); }, 'Change team', () => { run = null; goHome(); }, undefined, true); }
@@ -284,6 +302,30 @@ function finish() {
   } else panel(`${a} - ${b}, you lost`, stat + ' You can replay this round.', 'Rematch', startMatch, 'Menu', goHome, undefined, false);
   setTimeout(() => { if (mode === 'over') $('p1').focus(); }, 700); // so a held shoot key can't skip the result
 }
+/* ---- two players, one screen: a single friendly, nothing saved but the shirts ---- */
+const duo = { pick: store.get('pf-duo', [0, 1]), wins: [0, 0] };
+if (!(Array.isArray(duo.pick) && TB[duo.pick[0]] && TB[duo.pick[1]]) || clash(...duo.pick)) duo.pick = [0, 1];
+const onPad = i => padList().length > 1 - i; // the first gamepad is player 2's
+const duoKeys = i => onPad(i) ? [['Stick', 'Move'], ['A', 'Pass or switch'], ['B', 'Shoot or tackle'], ['Shoulder', 'Sprint']] : i ? [['Arrows', 'Move'], ['K', 'Pass or switch'], ['L', 'Shoot or tackle'], ['Right Shift', 'Sprint']] : [['WASD', 'Move'], ['F', 'Pass or switch'], ['G', 'Shoot or tackle'], ['Left Shift', 'Sprint']];
+function startDuo() {
+  const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .65;
+}
+function duoResult(a, b, stat) {
+  const w = a > b ? 0 : 1; duo.wins[w]++; SFX.cup();
+  panel(`Player ${w + 1} wins!`, `${TB[M.a].name} ${a} - ${b} ${TB[M.b].name}. ${stat}`, 'Rematch', startDuo, 'Change teams', goHome, [['Player 1', duo.wins[0] + (duo.wins[0] === 1 ? ' win' : ' wins')], ['Player 2', duo.wins[1] + (duo.wins[1] === 1 ? ' win' : ' wins')]], !w);
+  if (w) confetti(TB[M.b]);
+}
+function duoTurn(i, d) { // next shirt that can't be mistaken for the other side
+  const p = duo.pick; do p[i] = (p[i] + d + TB.length) % TB.length; while (clash(p[0], p[1])); store.set('pf-duo', p); duo.wins = [0, 0]; duoPaint();
+}
+function duoPaint() {
+  duo.pick.forEach((t, i) => {
+    const c = $('dc' + i); c.width = SW; c.height = SH; c.getContext('2d').drawImage(paint({ kit: (i ? awayKit : homeKit)(TB[t], TB[duo.pick[1 - i]]), skin: SKIN[t % 5], hair: HAIR[t % 6], style: t % 4 }, 'd', 'idle'), 0, 0); $('dn' + i).textContent = TB[t].name;
+    $('dk' + i).replaceChildren(...duoKeys(i).map(([k, w]) => { const p = document.createElement('p'), b = document.createElement('kbd'), s = document.createElement('span'); b.textContent = k; s.textContent = w; p.append(b, s); return p; }));
+  });
+}
+for (const i of [0, 1]) { $('dl' + i).onclick = () => duoTurn(i, -1); $('dr' + i).onclick = () => duoTurn(i, 1); }
+for (const e of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(e, () => { document.body.classList.toggle('canDuo', padList().length > 0); duoPaint(); });
 const HIT = { kick: 7, rocket: 11, save: 9, post: 8, tackle: 7 };
 function events() {
   for (const [n, a, own] of G.ev) {
@@ -291,7 +333,7 @@ function events() {
     if (G.demo) continue;
     if (n === 'restart') { dip = .18; camReset(); sparks = []; continue; }
     if (HIT[n]) hit(HIT[n]);
-    if (n === 'goal') { SFX.goal(a === 0); ringAt(G.ball.x, G.ball.y, '#ffd02e', 120, .6); ringAt(G.ball.x, G.ball.y, '#fff8ea', 70, .45); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1, TB[a ? M.b : M.a].a); hud(); if (!a && !still && G.golden) { G.wait = true; tail = 14; } }
+    if (n === 'goal') { SFX.goal(a === 0 || !!M.duo); ringAt(G.ball.x, G.ball.y, '#ffd02e', 120, .6); ringAt(G.ball.x, G.ball.y, '#fff8ea', 70, .45); big('Goal!', own ? 'Own goal' : G.scorer.name ? G.scorer.name + ' scores' : TB[a ? M.b : M.a].name + ' score', 1, TB[a ? M.b : M.a].a); hud(); if ((!a || M.duo) && !still && G.golden) { G.wait = true; tail = 14; } }
     else if (n === 'golden') { big('Golden goal', 'Next one wins', 1.6, '#ffd02e'); SFX.whistle(2); }
     else if (n === 'end') { big('Full time', '', 1.4); SFX.whistle(3); }
     else if (n === 'rocket') { SFX.rocket(); ringAt(G.ball.x, G.ball.y, '#ffd02e', 44); if (G.last.t.human) call('SCREAMER!', '#ffd02e'); }
@@ -309,7 +351,7 @@ function hud() {
   const q = G.t[0].score + ',' + G.t[1].score; if (q !== hs) { const w = hs.split(','); for (const i of [0, 1]) { $('s' + i).classList.toggle('up', +w[i] < G.t[i].score); } hs = q; $('s0').textContent = G.t[0].score; $('s1').textContent = G.t[1].score; }
   const mine = G.owner && G.owner.t.human || G.target && G.target.t.human; const a = mine ? 'Pass' : 'Switch', b = mine ? 'Shoot' : 'Tackle';
   if ($('tPass').textContent !== a) { $('tPass').textContent = a; $('tShoot').textContent = b; }
-  const h = tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
+  const h = M && M.duo ? (duo.wins[0] + duo.wins[1] || G.demo ? '' : INPUTS.map((_, i) => 'P' + (i + 1) + ': ' + duoKeys(i).slice(1, 3).map(([k, w]) => k + ' ' + w.toLowerCase()).join(', ')).join('      ')) : tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
 }
 const STEP = 1 / 120;
 function frame(ms) {
@@ -317,10 +359,10 @@ function frame(ms) {
   if (mode === 'play' || mode === 'home') {
     if (mode === 'play') readInput();
     if (G.wait && !rp && G.state === 'goal' && G.st < .2) { if (tape.length > 40) { rp = { tape, i: 0, trail: [] }; $('big').textContent = ''; bigT = 0; } else G.wait = false; }
-    if (rp) { const going = playReplay(dt, now); inp.passHit = inp.shootHit = false; if (going) return; }
-    if (!$('intro').hidden && (hold <= .02 || (hold < 1.6 && (inp.passHit || inp.shootHit)))) { $('intro').hidden = true; hold = 0; }
-    if (hold > 0) { hold -= dt; inp.passHit = inp.shootHit = false; } else acc += dt;
-    while (acc >= STEP) { acc -= STEP; for (const p of G.all) { p.ox = p.x; p.oy = p.y; } G.ball.ox = G.ball.x; G.ball.oy = G.ball.y; tick(STEP, inp); film(); inp.passHit = inp.shootHit = false; if (G.ev.length) { const g = G; events(); if (g !== G || (mode !== 'play' && mode !== 'home')) { acc = 0; break; } } }
+    if (rp) { const going = playReplay(dt, now); clearHits(); if (going) return; }
+    if (!$('intro').hidden && (hold <= .02 || (hold < 1.6 && anyHit()))) { $('intro').hidden = true; hold = 0; }
+    if (hold > 0) { hold -= dt; clearHits(); } else acc += dt;
+    while (acc >= STEP) { acc -= STEP; for (const p of G.all) { p.ox = p.x; p.oy = p.y; } G.ball.ox = G.ball.x; G.ball.oy = G.ball.y; tick(STEP, inp, inp2); film(); clearHits(); if (G.ev.length) { const g = G; events(); if (g !== G || (mode !== 'play' && mode !== 'home')) { acc = 0; break; } } }
     if (mode === 'play') hud();
     camStep(dt);
   }
@@ -340,8 +382,8 @@ function radio(box, items, get, set) {
 let clubLabel = () => {}, aimLabel = () => {}; // club.js fills these in
 let pane = '', sure = 0;
 function showPane(p) { // the right-hand side of the title screen
-  pane = p; sure = 0; $('clubPane').hidden = p !== 'club'; $('pickPane').hidden = p !== 'new' && p !== 'cup'; $('helpPane').hidden = p !== 'help';
-  for (const [id, k] of [['goNew', 'new'], ['goCup', 'cup'], ['goHelp', 'help']]) $(id).classList.toggle('on', p === k);
+  pane = p; sure = 0; $('clubPane').hidden = p !== 'club'; $('pickPane').hidden = p !== 'new' && p !== 'cup'; $('helpPane').hidden = p !== 'help'; $('duoPane').hidden = p !== 'duo'; if (p === 'duo') duoPaint();
+  for (const [id, k] of [['goNew', 'new'], ['goCup', 'cup'], ['goDuo', 'duo'], ['goHelp', 'help']]) $(id).classList.toggle('on', p === k);
   $('levels').hidden = p !== 'cup'; startLabel();
 }
 const cupGoing = () => run && run.team === pick && run.level === level && run.round;
@@ -352,7 +394,7 @@ function startLabel() {
 }
 function home() { clubLabel(); if (!pane || pane === 'club' || !hasClub()) showPane(hasClub() ? 'club' : pane && pane !== 'club' ? pane : 'new'); else startLabel(); }
 let hasClub = () => false, foundClub = () => {};
-$('goNew').onclick = () => { showPane('new'); }; $('goCup').onclick = () => { showPane('cup'); }; $('goHelp').onclick = () => { showPane('help'); };
+$('goNew').onclick = () => { showPane('new'); }; $('goCup').onclick = () => { showPane('cup'); }; $('goDuo').onclick = () => { showPane('duo'); }; $('playDuo').onclick = () => { duo.wins = [0, 0]; startDuo(); }; $('goHelp').onclick = () => { showPane('help'); };
 $('start').onclick = () => { store.set('pf-tut2', ++tut); if (pane === 'cup') { if (!cupGoing()) newCup(); startMatch(); } else foundClub(); };
 radio($('teams'), TB.map((t, i) => { const c = mk(SW, SH); c.getContext('2d').drawImage(paint({ kit: t, skin: SKIN[i % 5], hair: HAIR[i % 6], style: i % 4 }, 'd', 'idle'), 0, 0); return { name: t.name, el: c }; }), () => pick, i => { pick = i; store.set('pf-team', i); startDemo(); home(); });
 radio($('levels'), LEVELS.map(name => ({ name })), () => level, i => { level = i; store.set('pf-level', i); home(); });

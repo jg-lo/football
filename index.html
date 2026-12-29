@@ -41,6 +41,7 @@
         <button id="goClub" class="go" hidden>Continue</button>
         <button id="goNew">New club</button>
         <button id="goCup">Quick cup</button>
+        <button id="goDuo">2 players</button>
         <button id="openSave">Your save</button>
         <button id="goHelp">How to play</button>
       </nav>
@@ -53,6 +54,24 @@
         <div id="teams" role="radiogroup" aria-label="Your team"></div>
         <div id="levels" role="radiogroup" aria-label="Difficulty"></div>
         <button id="start" class="go"></button>
+      </div>
+      <div id="duoPane" hidden>
+        <h3>2 players</h3><p>Play a friend on this screen. Plug in a gamepad and it goes to player 2.</p>
+        <div class="duo">
+          <div>
+            <h4 id="dh0">Player 1</h4>
+            <div class="shirt"><button id="dl0" aria-label="Player 1, previous team">&lt;</button><canvas id="dc0" aria-hidden="true"></canvas><button id="dr0" aria-label="Player 1, next team">&gt;</button></div>
+            <b id="dn0" aria-live="polite"></b>
+            <div id="dk0" class="dkeys"></div>
+          </div>
+          <div>
+            <h4 id="dh1">Player 2</h4>
+            <div class="shirt"><button id="dl1" aria-label="Player 2, previous team">&lt;</button><canvas id="dc1" aria-hidden="true"></canvas><button id="dr1" aria-label="Player 2, next team">&gt;</button></div>
+            <b id="dn1" aria-live="polite"></b>
+            <div id="dk1" class="dkeys"></div>
+          </div>
+        </div>
+        <button id="playDuo" class="go">Kick off</button>
       </div>
       <div id="helpPane">
         <h3>How to play</h3>

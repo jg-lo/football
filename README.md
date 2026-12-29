@@ -1,6 +1,6 @@
 # Pocket Football
 
-A fast, top-down, four-a-side football game in pixel art. Matches last 90 seconds. Play a quick cup, or build a club from the park to the world title.
+A fast, top-down, four-a-side football game in pixel art. Matches last 90 seconds. Play a quick cup, build a club from the park to the world title, or take on a friend on the same screen.
 
 ## Play
 
@@ -12,6 +12,15 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 | J or Z | Tap to pass, hold to pass into space, switch player |
 | K or X | Hold to shoot, tap to tackle |
 | Shift or L | Sprint |
+
+For **2 players** on one computer, pick it on the menu. The first gamepad you plug in belongs to player 2, a second one to player 1.
+
+| | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | WASD | Arrows |
+| Pass or switch | F | K |
+| Shoot or tackle | G | L |
+| Sprint | Left Shift | Right Shift |
 
 While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it.
 

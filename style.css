@@ -31,7 +31,7 @@ button:disabled{background:var(--plum2);color:#b79ec4;cursor:default;box-shadow:
 #tools{position:fixed;right:10px;top:9px}
 #aim{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:var(--plum);padding:2px 12px 4px;font-size:19px;white-space:nowrap;clip-path:var(--notch)}
 #aim.yes{background:var(--buy)}#aim.no{opacity:.6;text-decoration:line-through}
-#hint{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:var(--plum);padding:6px 14px 8px;white-space:nowrap;clip-path:var(--notch)}#hint:empty,.hasTouch #hint{display:none}
+#hint{white-space:pre;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);background:var(--plum);padding:6px 14px 8px;clip-path:var(--notch)}#hint:empty,.hasTouch #hint{display:none}
 #big{position:fixed;left:0;right:0;top:62px;display:flex;gap:0 .4em;align-items:baseline;justify-content:center;flex-wrap:wrap;padding:.02em 16px .1em;font-size:clamp(46px,7vw,88px);line-height:1;pointer-events:none;background:var(--band,var(--plum));color:var(--word,var(--chalk));border-block:6px solid var(--plum)}
 #big:empty{display:none}#big small{color:inherit;font-size:.5em;line-height:1}
 #big.pop{animation:band .22s steps(6)}@keyframes band{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -65,7 +65,11 @@ h1 span{display:block}
 #teams button{padding:8px 0 7px;background:var(--turf);color:#0d2b12;font-size:22px;display:grid;justify-items:center}
 #teams canvas{width:72px;height:88px;max-width:100%}
 #levels{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
-#start{width:100%;margin-top:14px}
+#start,#playDuo{width:100%;margin-top:14px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.duo>div{background:#0002;padding:10px;display:grid;justify-items:center;align-content:start;gap:4px}.duo h4{margin:0;font-size:26px;font-weight:400;line-height:1;padding:3px 12px 6px;background:#ffe14a;color:var(--plum)}.duo>div+div h4{background:#7df3ff}
+.shirt{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:4px}.shirt canvas{width:72px;height:88px}.duo b{font-size:28px;font-weight:400;line-height:1}
+.dkeys{display:grid;gap:5px;justify-self:stretch;margin-top:6px}.dkeys p{margin:0;display:flex;align-items:center;font-size:20px}.dkeys span{margin-left:8px}
+.hasTouch:not(.canDuo) #goDuo,#touch.off{display:none}
 #cpPic{width:100%;background:var(--turf);margin-top:14px;display:block}
 #keys p{display:flex;align-items:center;gap:6px}#keysTouch{display:none}.hasTouch #keys{display:none}.hasTouch #keysTouch{display:block}
 kbd{font:inherit;background:var(--chalk);color:var(--plum);padding:0 8px 3px;box-shadow:inset 0 -4px #0003;flex:none}kbd+span{margin-left:6px}
@@ -157,6 +161,7 @@ h2{font-size:clamp(44px,7vw,64px);line-height:.95}
 @media(max-width:899px) and (min-width:481px){#saved{display:none}}
 @media(max-height:679px) and (min-width:900px){.go-row .go{font-size:32px;padding:5px 28px 10px}.plot canvas{height:60px;object-fit:cover;object-position:bottom}.man{padding:4px 5px}.pro .who canvas{width:45px;height:55px}}
 @media(max-height:640px){#pc{display:none}#teams canvas{width:45px;height:55px}#modes{gap:5px;margin-top:14px}#modes button{min-height:40px;font-size:22px;padding-block:3px 7px}h1{font-size:clamp(56px,10vw,100px)}h3{font-size:34px}#intro canvas{width:min(520px,100%)}}
+@media(max-height:640px){#duoPane>p{display:none}.shirt canvas{width:45px;height:55px}.duo{margin-top:6px;gap:8px}.duo>div{padding:7px}.dkeys p{font-size:18px}#playDuo{margin-top:8px}}
 /* phones held sideways */
 @media(max-height:520px) and (min-width:560px){
  #menu:not(.full){align-items:start;padding:8px}
