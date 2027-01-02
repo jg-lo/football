@@ -256,21 +256,15 @@ function think(t, dt) {
     const aim = { x: b.x - t.dir * 8, y: b.y }; for (const p of free) { const d = dist(p, aim); if (d < m) { m = d; chase = p; } }
     if (t.ctrl && dist(t.ctrl, b) < 85) chase = null;
   }
-  // The computer team defends in pairs. It sees the ball a moment late and guesses where a run is going, so a sharp turn wrong-foots it.
+  // One man goes to the ball and the others stay with their runners, so there is always space somewhere. The computer side sees the ball a moment late and guesses where a run is going, so a sharp turn wrong-foots it.
   let cover = null, sb = b, late = 0, gx0 = 0, gy0 = 0;
   if (!t.human && own && !us && !own.gk) {
     late = .2 - t.skill * .08; const s = G.hist[Math.max(0, G.hist.length - 1 - Math.round(late * 120))] || { x: b.x, y: b.y, vx: 0, vy: 0 };
     sb = { x: clamp(s.x + s.vx * late, L, R), y: clamp(s.y + s.vy * late, T, B) };
     const d = hyp(t.ownX - sb.x, CY - sb.y) || 1; gx0 = (t.ownX - sb.x) / d; gy0 = (CY - sb.y) / d;
     const cost = p => hyp(p.x - sb.x - gx0 * 8, p.y - sb.y - gy0 * 8) + ((p.x - sb.x) * t.dir > 6 ? 30 : 0); // being the wrong side of the ball counts against you
-    const q = free.slice().sort((a, c) => cost(a) - cost(c)); chase = q[0]; cover = q[1];
-  }
-  if (t.human && !TWO() && own && !us && !own.gk) {
-    const d = hyp(t.ownX - b.x, CY - b.y) || 1; gx0 = (t.ownX - b.x) / d; gy0 = (CY - b.y) / d; cover = free.filter(p => p !== chase).sort((a, c) => hyp(a.x - b.x - gx0 * 30, a.y - b.y - gy0 * 30) - hyp(c.x - b.x - gx0 * 30, c.y - b.y - gy0 * 30))[0] || null;
-  }
-  if (press && !t.human) { // a pass is on its way: the second man guards the space behind whoever is closing down
-    sb = press; const d = hyp(t.ownX - sb.x, CY - sb.y) || 1; gx0 = (t.ownX - sb.x) / d; gy0 = (CY - sb.y) / d;
-    cover = free.filter(p => p !== chase).sort((a, c) => hyp(a.x - sb.x - gx0 * 30, a.y - sb.y - gy0 * 30) - hyp(c.x - sb.x - gx0 * 30, c.y - sb.y - gy0 * 30))[0] || null;
+    const q = free.slice().sort((a, c) => cost(a) - cost(c)); chase = q[0];
+    if (chase && (hyp(t.ownX - sb.x, CY - sb.y) < 70 || (chase.x - sb.x) * t.dir > 6)) cover = q[1]; // he only gets help right in front of goal, or once he is beaten
   }
   const down = G.t[1 - t.i].score - t.score, push = !t.human && (down > 1 || (down > 0 && G.clock < 30)) ? t.wit * .1 : 0;
   const bu = (b.x - t.ownX) * t.dir / PW + push, bv = (b.y - CY) / (PH / 2), taken = new Set();
@@ -318,7 +312,7 @@ function think(t, dt) {
       x = t.ownX + t.dir * PW * clamp(h[0] * .7 + (bu - .5) * .55 + .06, .07, .72); y = CY + (h[1] * .55 + bv * .4) * PH / 2;
       if ((own && !own.gk) || press) { // pick up a runner, goal side
         let k = null, km = 120; for (const o of opp) if (!o.gk && o !== own && !taken.has(o)) { const d = hyp(o.x - x, o.y - y); if (d < km) { km = d; k = o; } }
-        if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .35 + t.skill * (t.human ? .35 : .5); x = x * (1 - w) + (k.x + gx / d * 24) * w; y = y * (1 - w) + (k.y + gy / d * 24) * w; }
+        if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .5; x = x * (1 - w) + (k.x + gx / d * 24) * w; y = y * (1 - w) + (k.y + gy / d * 24) * w; }
       }
     }
     const d = hyp(x - p.x, y - p.y); go(p, x, y, (d > 70 ? 116 : 84) * spd * paceOf(p));
