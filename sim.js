@@ -334,7 +334,8 @@ function tick(dt, inp, inp2) { // inp2: the second player, when two people share
   const live = G.state === 'play';
   if (live) {
     const o = G.owner; G.hist.push({ x: b.x, y: b.y, vx: o ? o.vx : b.vx, vy: o ? o.vy : b.vy, o, fy: o ? o.fy : 0 });
-    for (const p of G.all) { p.shaped = winding(p) ? p.shaped + dt : 0; p.sliding = p.act === 'slide' ? p.sliding + dt : 0; } // how long each has been showing it if (G.hist.length > 60) G.hist.shift();
+    for (const p of G.all) { p.shaped = winding(p) ? p.shaped + dt : 0; p.sliding = p.act === 'slide' ? p.sliding + dt : 0; } // how long each has been showing it
+    if (G.hist.length > 60) G.hist.shift();
     if (G.golden) G.extra += dt; else { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
     for (const t of G.t) if (t.ctrl && t.swT <= 0) { if (G.owner ? G.owner.t !== t : !G.target) autoSwitch(t, 70); else if (G.target && G.target.t !== t && G.kt > .1) autoSwitch(t, 30); } // follow their pass while it travels
     think(G.t[0], dt); think(G.t[1], dt);
