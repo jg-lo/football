@@ -263,6 +263,9 @@ function think(t, dt) {
     const cost = p => hyp(p.x - sb.x - gx0 * 8, p.y - sb.y - gy0 * 8) + ((p.x - sb.x) * t.dir > 6 ? 30 : 0); // being the wrong side of the ball counts against you
     const q = free.slice().sort((a, c) => cost(a) - cost(c)); chase = q[0]; cover = q[1];
   }
+  if (t.human && !TWO() && own && !us && !own.gk) {
+    const d = hyp(t.ownX - b.x, CY - b.y) || 1; gx0 = (t.ownX - b.x) / d; gy0 = (CY - b.y) / d; cover = free.filter(p => p !== chase).sort((a, c) => hyp(a.x - b.x - gx0 * 30, a.y - b.y - gy0 * 30) - hyp(c.x - b.x - gx0 * 30, c.y - b.y - gy0 * 30))[0] || null;
+  }
   if (press && !t.human) { // a pass is on its way: the second man guards the space behind whoever is closing down
     sb = press; const d = hyp(t.ownX - sb.x, CY - sb.y) || 1; gx0 = (t.ownX - sb.x) / d; gy0 = (CY - sb.y) / d;
     cover = free.filter(p => p !== chase).sort((a, c) => hyp(a.x - sb.x - gx0 * 30, a.y - sb.y - gy0 * 30) - hyp(c.x - sb.x - gx0 * 30, c.y - sb.y - gy0 * 30))[0] || null;
