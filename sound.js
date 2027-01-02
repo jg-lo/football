@@ -16,12 +16,12 @@ function initSound() {
   const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5;
   crowdGain = ac.createGain(); crowdGain.gain.value = 0; n.connect(f).connect(crowdGain).connect(master); n.start();
   musicBus = ac.createGain(); musicBus.gain.value = 0; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2600; musicBus.connect(soft).connect(master);
-  bar = 0; nextBar = ac.currentTime + .1; setInterval(playAhead, 250);
+  bar = 0; nextBar = ac.currentTime + .1; setInterval(playAhead, 250); makeCrowd().catch(() => {}); // without the voices, the murmur carries on alone
 }
 function setMute(m) { muted = m; try { localStorage.setItem('pf-mute', m ? '1' : '0'); } catch {} if (ac) master.gain.setTargetAtTime(m ? 0 : .7, ac.currentTime, .02); }
 let hits;
 function liftSound() { if (ac && echo) echo.gain.setTargetAtTime(LIFT > .75 ? .32 : 0, ac.currentTime, .05); }
-function crowdLevel(v) { if (ac) crowdGain.gain.setTargetAtTime(v * mixF(.06, 1, 1.7), ac.currentTime, .15); }
+function crowdLevel(v) { if (!ac) return; const k = v * mixF(.06, 1, 1.7); crowdGain.gain.setTargetAtTime(k, ac.currentTime, .15); if (yells.bed) yells.bed.gain.setTargetAtTime(k * .5, ac.currentTime, .3); }
 function tone(f0, f1, dur, vol, type = 'square', when = 0) {
   if (!ac || muted) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -52,13 +52,13 @@ const SFX = {
   goal(us) {
     if (LIFT < .25) { hiss(900, .5, us ? .35 : .15); for (let i = 0; i < (us ? 6 : 2); i++) hiss(1400, .05, .35, .15 + i * .13 + Math.random() * .04); SFX.bark(); if (us) SFX.bark(.35); (us ? [523, 659] : [330, 294]).forEach((f, i) => tone(f, f, .12, .09, 'square', .12 + i * .1)); return; }
     if (LIFT > .75 && us) { for (const f of [233, 294, 349, 466]) tone(f, f * .995, .9, .09, 'sawtooth', .05); hiss(520, 3.4, 1.8); hiss(1300, 2.6, .9, .1); tone(70, 30, .6, .8, 'sine'); }
-    hiss(700, 2.4, us ? 1.6 : .7); (us ? [523, 659, 784, 1047, 784, 1047] : [330, 294, 247]).forEach((f, i) => tone(f, f, .15, .13, 'square', .12 + i * .1)); },
+    yell(us ? 'cheer' : 'ooh', (us ? .5 : .25) * mixF(.2, 1, 1.3), .06); hiss(700, 2.4, us ? 1.3 : .6); (us ? [523, 659, 784, 1047, 784, 1047] : [330, 294, 247]).forEach((f, i) => tone(f, f, .15, .13, 'square', .12 + i * .1)); },
   train() { tone(440, 660, .07, .12); tone(660, 880, .09, .12, 'square', .07); },
   great() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .1, .13, 'square', i * .06)); },
   build() { for (let i = 0; i < 3; i++) { tone(160, 70, .07, .4, 'square', i * .11); hiss(1500, .05, .4, i * .11); } tone(523, 1047, .2, .12, 'square', .36); },
   tick() { tone(1200, 1150, .05, .09); },
   bark(w = 0) { tone(520, 260, .09, .28, 'sawtooth', w); tone(480, 220, .1, .24, 'sawtooth', w + .16); },
-  ooh() { if (LIFT < .25) return; hiss(420, .7, .9); },
+  ooh() { if (LIFT < .25) return; yell('ooh', .32); hiss(420, .7, .6); },
   ui() { tone(520, 780, .06, .12, 'square'); },
   cup() { [523, 523, 523, 698, 880, 784, 698, 880, 1047].forEach((f, i) => tone(f, f, .17, .14, 'square', i * .14)); },
 };
@@ -86,3 +86,22 @@ function playAhead() { // schedules a little ahead, and skips time spent silent 
 }
 let chantT = 9;
 function chant(dt, ex) { if (LIFT < .25) return; if (LIFT > .75) dt *= 1.8; chantT -= dt * (1 + ex); if (chantT > 0) return; chantT = 13 + Math.random() * 10; [0, .3, .6, .75, .9, 1.2, 1.35, 1.5, 1.65, 2.1, 2.25].forEach(t => { hiss(1500, .07, .2, t); hiss(1100, .08, .16, t + .012); }); }
+
+/* ---- the crowd: a few dozen voices, each singing its own vowel, rendered once and played back over the murmur ---- */
+const yells = {}; let crowdPan = 0;
+const VOWEL = { ah: [760, 1180, 2600], oh: [480, 860, 2500], eh: [560, 1750, 2500] };
+async function makeCrowd() {
+  const sr = ac.sampleRate, live = ac; for (const [name, secs, people, kind] of [['cheer', 3, 34, 0], ['ooh', 1.5, 26, 1], ['babble', 7, 46, 2]]) {
+    const o = new OfflineAudioContext(1, secs * sr, sr);
+    for (let i = 0; i < people; i++) {
+      const t = kind === 2 ? Math.random() * (secs - 1) + .05 : Math.random() * (kind ? .12 : .35), d = kind === 2 ? .25 + Math.random() * .6 : secs - t - .15 - Math.random() * secs * .3, f = (Math.random() < .35 ? 210 : 120) * (.85 + Math.random() * .5) * (kind ? 1 : 1.5), v = o.createOscillator(), g = o.createGain(), vw = VOWEL[kind === 1 ? 'oh' : ['ah', 'eh', 'oh', 'ah'][i % 4]];
+      v.type = 'sawtooth'; v.frequency.setValueAtTime(f * (kind === 1 ? 1.15 : .8), t); v.frequency.linearRampToValueAtTime(f * (kind === 1 ? 1.3 : 1.12), t + d * .22); v.frequency.linearRampToValueAtTime(f * (kind === 1 ? .8 : .92), t + d);
+      const w = o.createOscillator(), wg = o.createGain(); w.frequency.value = 4 + Math.random() * 4; wg.gain.value = 25 + Math.random() * 35; w.connect(wg).connect(v.detune); w.start(t); w.stop(t + d);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + Math.random() * .05, t + Math.min(.14, d * .3)); g.gain.setTargetAtTime(0, t + d * .6, d * .16);
+      vw.forEach((q, j) => { const b = o.createBiquadFilter(), a = o.createGain(); b.type = 'bandpass'; b.frequency.value = q * (.9 + Math.random() * .2); b.Q.value = 5 + j * 2; a.gain.value = [1, .6, .2][j]; v.connect(b).connect(a).connect(g); }); g.connect(o.destination); v.start(t); v.stop(t + d + .05);
+    }
+    const buf = await o.startRendering(), x = buf.getChannelData(0); let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] /= p || 1; if (ac !== live) return; yells[name] = buf;
+  }
+  const n = ac.createBufferSource(); n.buffer = yells.babble; n.loop = true; yells.bed = ac.createGain(); yells.bed.gain.value = 0; n.connect(yells.bed).connect(master); n.start();
+}
+function yell(name, vol, when = 0) { if (!ac || muted || !yells[name]) return; const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = yells[name]; n.playbackRate.value = .94 + Math.random() * .12; g.gain.value = vol; n.connect(g).connect(hits); n.start(ac.currentTime + when); }

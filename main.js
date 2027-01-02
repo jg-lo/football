@@ -373,7 +373,7 @@ function frame(ms) {
     if (mode === 'play') hud();
     camStep(dt);
   }
-  flareStep(dt); crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); musicLevel(mode === 'play' ? 0 : mode === 'pause' ? .35 : 1); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
+  flareStep(dt); crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); musicLevel(mode === 'play' || mode === 'pause' ? 0 : 1); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
   if (bigT > 0 && (bigT -= dt) <= 0) $('big').textContent = '';
   drawBits(dt); padMenu();
   if (mode === 'club') drawScene(now, dt); else { draw(now); drawCalls(mode === 'play' ? dt : 0); }
