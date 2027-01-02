@@ -5,7 +5,7 @@ const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two
 const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
-const RUN = 98, SPRINT = 138, GRAV = 420, FRIC = 1.05;
+const RUN = 120, GRAV = 420, FRIC = 1.05;
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
 // Player stats run 1 to 99. These values play exactly like the plain cup mode.
@@ -17,13 +17,13 @@ function bandOf(p) { // the white band shrinks from far out, and with someone br
 }
 const holdOf = p => clamp(1 + (p.st.skill - 40) * .013, .7, 1.8), biteOf = p => clamp(1 + (p.st.tackle - 40) * .011, .75, 1.65);
 
-const blankInput = () => ({ x: 0, y: 0, sprint: false, pass: false, shoot: false, passHit: false, shootHit: false, shootUp: false });
+const blankInput = () => ({ x: 0, y: 0, pass: false, shoot: false, passHit: false, shootHit: false, shootUp: false });
 let G = null;
 
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
     const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
-    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
+    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
   G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
@@ -134,10 +134,9 @@ function control(p, inp, dt) {
   const t = p.t;
   const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
   const ax = m > .2 ? ix / hyp(ix, iy) : p.fx, ay = m > .2 ? iy / hyp(ix, iy) : p.fy;
-  const spr = inp.sprint && p.stam > .02 && m > .2 && !p.gk; p.stam = clamp(p.stam + (spr ? -dt / 2.6 : dt / 3.2), 0, 1);
   if (p.spurt > 0) p.spurt -= dt;
-  const sp = (spr ? SPRINT : RUN) * (has ? .93 : 1) * (p.spurt > 0 ? (spr ? 1.1 : 1.3) : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
-  if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, SPRINT); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
+  const sp = RUN * (has ? .93 : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
+  if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, RUN); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
   else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
   else { t.settle = 0; p.wx = ix * sp; p.wy = iy * sp; }
@@ -164,8 +163,8 @@ function fire(p, ch, ax, ay, iy) {
 /* ---- computer players ---- */
 function go(p, x, y, sp) { const dx = x - p.x, dy = y - p.y, d = hyp(dx, dy), s = Math.min(sp, d * 7); if (d < 1.5) p.wx = p.wy = 0; else { p.wx = dx / d * s; p.wy = dy / d * s; } }
 // the receiver of a pass into space runs on to it instead of coming back for the ball
-const collect = p => { const b = G.ball, s = G.spot; return s && (s.x - p.x) * p.t.dir > 4 && dist(b, p) > 12 && hyp(b.vx, b.vy) > 70 && (p.x - b.x) * p.t.dir > -10 ? { x: s.x, y: s.y, t: hyp(s.x - p.x, s.y - p.y) / SPRINT } : meet(p); };
-function meet(p, sp = SPRINT) { // where can p first reach the ball
+const collect = p => { const b = G.ball, s = G.spot; return s && (s.x - p.x) * p.t.dir > 4 && dist(b, p) > 12 && hyp(b.vx, b.vy) > 70 && (p.x - b.x) * p.t.dir > -10 ? { x: s.x, y: s.y, t: hyp(s.x - p.x, s.y - p.y) / RUN } : meet(p); };
+function meet(p, sp = RUN) { // where can p first reach the ball
   const b = G.ball; let x = b.x, y = b.y, vx = b.vx, vy = b.vy, z = b.z, vz = b.vz; const s = .07;
   for (let t = 0; t < 1.5; t += s) {
     if (z < 15 && hyp(x - p.x, y - p.y) < sp * t + 7) return { x, y, t };
@@ -207,7 +206,7 @@ function onBall(p, dt) {
       if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
     }
   }
-  const sp = (near < 60 && p.stam > .2 ? 128 : 93) * (.84 + sk * .16) * paceOf(p) * (p.spurt > 0 ? 1.1 : 1); if (p.spurt > 0) p.spurt -= dt; p.stam = clamp(p.stam + (sp > 100 ? -dt / 3 : dt / 3), 0, 1);
+  const sp = RUN * .93 * (.84 + Math.max(sk, wit) * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
@@ -232,7 +231,7 @@ function keeper(p, dt) {
   go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22) + lean, -30, 30), 92);
 }
 function think(t, dt) {
-  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = t.human ? 1 : .84 + t.skill * .16;
+  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = t.human ? 1 : .84 + Math.max(t.skill, t.wit) * .16;
   const free = t.p.filter(p => !p.gk && p !== t.ctrl && !busy(p));
   let chase = null, m = 1e9;
   // The other side has just kicked it: nobody moves for the ball until they have had time to see the pass,
@@ -264,15 +263,13 @@ function think(t, dt) {
       const d = hyp(own.t.goalX - b.x, CY - b.y) || 1, x = b.x + (own.t.goalX - b.x) / d * 9 - p.x, y = b.y + (CY - b.y) / d * 9 - p.y, m = hyp(x, y) || 1; slide(p, x / m, y / m); p.cool = 1.3; continue;
     }
     if (p === own) { onBall(p, dt); continue; }
-    p.stam = Math.min(1, p.stam + dt / 4);
     if (theirs && G.kt < p.re) { p.wx *= .995; p.wy *= .995; continue; } // still running on from what they saw before
     if (p === chase) {
       if (press) { const gx = t.ownX - press.x, gy = CY - press.y, d = hyp(gx, gy) || 1; go(p, press.x + gx / d * 20, press.y + gy / d * 20, 112 * spd * paceOf(p)); }
-      else if (!own) { const q = G.target === p ? collect(p) : meet(p); go(p, q.x, q.y, 128 * spd * paceOf(p)); }
-      else if (!t.human) { // get goal side and stay there, sprint back when beaten, on the same stamina as everyone
-        const beaten = (p.x - sb.x) * t.dir > 4, d = dist(p, sb), run = (beaten || d > 60 || hyp(own.vx, own.vy) > 110) && p.stam > .05, st = beaten ? 12 : d < 30 ? -4 : 2;
-        p.stam = clamp(p.stam - (run ? dt / 2.6 + dt / 4 : 0), 0, 1);
-        go(p, sb.x + gx0 * st, sb.y + gy0 * st, (run ? 134 : 118) * spd * paceOf(p));
+      else if (!own) { const q = G.target === p ? collect(p) : meet(p); go(p, q.x, q.y, RUN * spd * paceOf(p)); }
+      else if (!t.human) { // get goal side and stay there, and run back when beaten
+        const beaten = (p.x - sb.x) * t.dir > 4, d = dist(p, sb), st = beaten ? 12 : d < 30 ? -4 : 2;
+        go(p, sb.x + gx0 * st, sb.y + gy0 * st, RUN * spd * paceOf(p));
         if (p.lunge > 0) { // plants a foot first, then goes where the ball was heading: a turn beats it
           p.wx *= .9; p.wy *= .9; p.lunge -= dt; if (p.lunge <= 0) { slide(p, p.lx, p.ly); p.cool = 1.5; }
         } else if (dist(p, b) < 27 && p.cool <= 0 && own.clean > .45 && Math.random() < dt * (.6 + t.skill * 2.4) * (beaten ? 1.5 : .8)) {
@@ -329,7 +326,7 @@ function tick(dt, inp, inp2) { // inp2: the second player, when two people share
     if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
     for (const t of G.t) if (t.ctrl && t.swT <= 0) { if (G.owner ? G.owner.t !== t : !G.target) autoSwitch(t, 70); else if (G.target && G.target.t !== t && G.kt > .1) autoSwitch(t, 30); } // follow their pass while it travels
     think(G.t[0], dt); think(G.t[1], dt);
-    for (const t of G.t) if (t.ctrl) { const c = t.ctrl; if (!busy(c)) control(c, t.inp, dt); else { c.stam = Math.min(1, c.stam + dt / 3.2); if (t.inp.passHit && !(G.owner && G.owner.t === t)) manualSwitch(t); } }
+    for (const t of G.t) if (t.ctrl) { const c = t.ctrl; if (!busy(c)) control(c, t.inp, dt); else if (t.inp.passHit && !(G.owner && G.owner.t === t)) manualSwitch(t); }
   } else {
     G.st -= dt;
     for (const p of G.all) { p.wx = p.wy = 0; const s = G.scorer; if (G.state === 'goal' && s && p.t === s.t && !p.gk && !busy(p)) { if (p === s) go(p, s.t.goalX - s.t.dir * 40, s.y < CY ? T + 22 : B - 22, 120); else go(p, s.x + (p.n - 2) * 16, s.y + (p.n % 2 ? 13 : -13), 110); } }
@@ -373,8 +370,8 @@ function ballTick(dt, live) {
         knock(o, p.vx * .5, p.vy * .5); G.shake = 3; G.stop = .04; ev('tackle'); puff(b.x, b.y, 10, ['#68c65a', '#fff8ea', '#7a5a3a'], 60, 80); for (const t of G.t) autoSwitch(t, 14); return;
       }
       if (!busy(p) && p.cool <= 0 && d < (p.gk ? 11 : 9)) {
-        const back = ((p.x - o.x) * o.fx + (p.y - o.y) * o.fy) / (dist(p, o) || 1) < .1, fast = hyp(o.vx, o.vy) > 112; // your body is in the way, or you are sprinting with it loose
-        p.contact += dt * (back ? .4 : 1) * (fast ? 1.25 : .8); const need = p.gk ? .06 : p === p.t.ctrl ? .22 : p.t.human ? .34 : .28 - p.t.skill * .14;
+        const back = ((p.x - o.x) * o.fx + (p.y - o.y) * o.fy) / (dist(p, o) || 1) < .1; // your body is in the way
+        p.contact += dt * (back ? .4 : 1) ; const need = p.gk ? .06 : p === p.t.ctrl ? .22 : p.t.human ? .34 : .28 - p.t.skill * .14;
         if (p.contact > need * holdOf(o) / biteOf(p) && o.clean > (p.gk ? .25 : .45)) { o.cool = .5; o.act = 'rise'; o.at = .22; calm(); ev('tackle'); puff(b.x, b.y, 5, ['#68c65a', '#7a5a3a']); take(p); return; }
       } else p.contact = Math.max(0, p.contact - dt * 2);
     }

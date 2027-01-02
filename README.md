@@ -11,7 +11,6 @@ Open `index.html` in a browser. There is nothing to install or build. It works w
 | WASD or arrows | Move |
 | J or Z | Tap to pass, hold to pass into space. When defending, switch to the player on the side you hold |
 | K or X | Hold to shoot, tap to tackle |
-| Shift or L | Sprint |
 
 For **2 players** on one computer, pick it on the menu. The first gamepad you plug in belongs to player 2, a second one to player 1.
 
@@ -20,7 +19,6 @@ For **2 players** on one computer, pick it on the menu. The first gamepad you pl
 | Move | WASD | Arrows |
 | Pass or switch | F | K |
 | Shoot or tackle | G | L |
-| Sprint | Left Shift | Right Shift |
 
 While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it. The band shrinks from far out, or with a defender on you.
 

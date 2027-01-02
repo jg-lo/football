@@ -36,35 +36,34 @@ function camStep(dt) {
 
 /* ---- input ---- */
 const inp = blankInput(), inp2 = blankInput(), INPUTS = [inp, inp2], keys = new Set(), tch = { x: 0, y: 0, pass: false, shoot: false };
-const MAP = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], pass: ['KeyJ', 'KeyZ'], shoot: ['KeyK', 'KeyX', 'Space'], sprint: ['ShiftLeft', 'ShiftRight', 'KeyL', 'KeyC'] };
+const MAP = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], pass: ['KeyJ', 'KeyZ'], shoot: ['KeyK', 'KeyX', 'Space'] };
 const DUO = [ // two people on one keyboard, a hand's width apart
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], pass: ['KeyF'], shoot: ['KeyG'], sprint: ['ShiftLeft'] },
-  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], pass: ['KeyK'], shoot: ['KeyL'], sprint: ['ShiftRight'] }];
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], pass: ['KeyF'], shoot: ['KeyG'] },
+  { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], pass: ['KeyK'], shoot: ['KeyL'] }];
 const used = new Set([MAP, ...DUO].flatMap(m => Object.values(m).flat()));
 addEventListener('keydown', e => {
-  noShift(e); if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const near = mode === 'play' && M.duo; // these sit right beside the two players' keys
   if (e.code === 'KeyM' && !e.repeat && !near) toggleMute(); if (e.code === 'KeyV' && !e.repeat && !shared) toggleView();
   if ((e.code === 'Escape' || e.code === 'KeyP' && !near) && !e.repeat && (mode === 'play' || mode === 'pause')) { pauseGame(mode === 'play'); return; }
   if (mode !== 'play' || !used.has(e.code)) return;
   e.preventDefault(); if (!e.repeat) keys.add(e.code); initSound();
 });
-addEventListener('keyup', e => { keys.delete(e.code); noShift(e); });
-const noShift = e => { if (!e.shiftKey) { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); } }; // some systems swallow one release when both are held
+addEventListener('keyup', e => { keys.delete(e.code); });
 addEventListener('blur', () => { keys.clear(); if (mode === 'play') pauseGame(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') pauseGame(true); });
 const padList = () => { try { return [...navigator.getGamepads()].filter(g => g && g.buttons.length > 7); } catch { return []; } };
 function readInto(o, map, pads, touch) {
   const on = k => map[k].some(c => keys.has(c));
-  let x = on('right') - on('left'), y = on('down') - on('up'), p = on('pass'), s = on('shoot'), r = on('sprint');
-  if (touch) { x += tch.x; y += tch.y; p = p || tch.pass; s = s || tch.shoot; r = r || hyp(tch.x, tch.y) > .92; }
+  let x = on('right') - on('left'), y = on('down') - on('up'), p = on('pass'), s = on('shoot');
+  if (touch) { x += tch.x; y += tch.y; p = p || tch.pass; s = s || tch.shoot; }
   for (const g of pads) {
     const b = i => g.buttons[i] && g.buttons[i].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
-    if (hyp(ax, ay) > .25) { x += ax; y += ay; } x += b(15) - b(14) || 0; y += b(13) - b(12) || 0; p = p || b(0); s = s || b(1) || b(2); r = r || b(5) || b(7);
+    if (hyp(ax, ay) > .25) { x += ax; y += ay; } x += b(15) - b(14) || 0; y += b(13) - b(12) || 0; p = p || b(0); s = s || b(1) || b(2);
   }
   const m = hyp(x, y); if (m > 1) { x /= m; y /= m; }
   if (p && !o.pass) o.passHit = true; if (s && !o.shoot) o.shootHit = true;
-  Object.assign(o, { x, y, pass: !!p, shoot: !!s, sprint: !!r });
+  Object.assign(o, { x, y, pass: !!p, shoot: !!s });
 }
 function readInput() { // two players: one gamepad goes to player 2, a second one to player 1
   const pads = padList(); if (!M.duo) return readInto(inp, MAP, pads, true);
@@ -135,7 +134,6 @@ function draw(time) {
       cx.fillStyle = hot ? '#ffd02e' : '#ff4d4d'; cx.fillRect(x - 13, y + 1, Math.round(u * w), 2);
     } else if (M && M.duo) duoTag(c, y); else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = mark(c.t); cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }
     if (c !== tagP) { tagP = c; tagT = time; } if (c.name && charge < 0 && time - tagT < .9) { const w = c.name.length * 4, a = snap(c.rx) - (w >> 1), b = snap(c.ry) + 11; cx.fillStyle = '#2b1735b0'; cx.fillRect(a - 2, b - 1, w + 3, 7); tiny(cx, c.name.toUpperCase(), a, b, '#fff8ea'); }
-    if (c.stam < .98) { cx.fillStyle = INK; cx.fillRect(x - 7, snap(c.ry) + 5, 15, 4); cx.fillStyle = c.stam < .25 ? '#ff4d4d' : '#8ff0ff'; cx.fillRect(x - 6, snap(c.ry) + 6, Math.round(13 * c.stam), 2); }
   }
 }
 function duoTag(c, y) { // P1 and P2 over the two players in control, nudged apart when they meet
@@ -161,7 +159,7 @@ function drawPlayer(p, time) {
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }
   const hop = pose === 'cheer' && sp < 14 && !still ? Math.round(Math.abs(Math.sin(time * 9 + p.n)) * 5) : 0, im = sprite(p.look, dir, pose), flip = dir === 's' && p.fx < 0;
   cx.save(); cx.translate(x, y - hop); if (flip) cx.scale(-1, 1);
-  if (LIFT > .75 && sp > 128 && p === p.t.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
+  if (LIFT > .75 && sp > 124 && p === p.t.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
   if (pose === 'slide' || pose === 'dive') cx.drawImage(im, -12, -17); else cx.drawImage(im, -9, -20);
   cx.restore();
   if (p.act === 'down') { cx.fillStyle = '#ffd02e'; for (let i = 0; i < 3; i++) cx.fillRect(Math.round(x - 3 + Math.cos(time * 9 + i * 2.1) * 7), Math.round(y - 17 + Math.sin(time * 9 + i * 2.1) * 2), 2, 2); }
@@ -315,7 +313,7 @@ function finish() {
 const duo = { pick: store.get('pf-duo', [0, 1]), wins: [0, 0] };
 if (!(Array.isArray(duo.pick) && TB[duo.pick[0]] && TB[duo.pick[1]]) || clash(...duo.pick)) duo.pick = [0, 1];
 const onPad = i => padList().length > 1 - i; // the first gamepad is player 2's
-const duoKeys = i => onPad(i) ? [['Stick', 'Move'], ['A', 'Pass or switch'], ['B', 'Shoot or tackle'], ['Shoulder', 'Sprint']] : i ? [['Arrows', 'Move'], ['K', 'Pass or switch'], ['L', 'Shoot or tackle'], ['Right Shift', 'Sprint']] : [['WASD', 'Move'], ['F', 'Pass or switch'], ['G', 'Shoot or tackle'], ['Left Shift', 'Sprint']];
+const duoKeys = i => onPad(i) ? [['Stick', 'Move'], ['A', 'Pass or switch'], ['B', 'Shoot or tackle']] : i ? [['Arrows', 'Move'], ['K', 'Pass or switch'], ['L', 'Shoot or tackle']] : [['WASD', 'Move'], ['F', 'Pass or switch'], ['G', 'Shoot or tackle']];
 function startDuo() {
   const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .65;
 }
