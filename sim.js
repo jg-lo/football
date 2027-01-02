@@ -311,7 +311,7 @@ function think(t, dt) {
         const hx = p.burst > 0 ? clamp((p.x - t.ownX) * t.dir / PW + .24, .14, .9) : clamp(h[0] + (bu - .4) * .75 + .1, .14, .9), hy = h[1] * .85 + bv * .12;
         for (let i = 0; i < 7; i++) {
           const cx = clamp(t.ownX + t.dir * (hx * PW + rand(55, -55)), L + 22, R - 22), cy = clamp(CY + hy * PH / 2 + rand(50, -50), T + 18, B - 18), c = { x: cx, y: cy };
-          const s = Math.min(...opp.map(o => dist(o, c)), 55) / 30 + Math.min(lane(b, c, opp), 24) / 20 - hyp(cx - p.x, cy - p.y) / 130 - (dist(c, b) < 55 ? 1.5 : 0);
+          const s = Math.min(...opp.map(o => dist(o, c)), 75) / 30 + Math.min(lane(b, c, opp), 24) / 20 - hyp(cx - p.x, cy - p.y) / 130 - (dist(c, b) < 55 ? 1.5 : 0);
           if (s > bs) { bs = s; p.gx = cx; p.gy = cy; }
         }
       }
@@ -320,10 +320,10 @@ function think(t, dt) {
       x = t.ownX + t.dir * PW * clamp(h[0] * .7 + (bu - .5) * .55 + .06, .07, .72); y = CY + (h[1] * .55 + bv * .4) * PH / 2;
       if ((own && !own.gk) || press) { // pick up a runner, goal side
         let k = null, km = 120; for (const o of opp) if (!o.gk && o !== own && !taken.has(o)) { const d = hyp(o.x - x, o.y - y); if (d < km) { km = d; k = o; } }
-        if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .4; x = x * (1 - w) + (k.x + gx / d * 24) * w; y = y * (1 - w) + (k.y + gy / d * 24) * w; }
+        if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .2; x = x * (1 - w) + (k.x + gx / d * 40) * w; y = y * (1 - w) + (k.y + gy / d * 40) * w; }
       }
     }
-    const d = hyp(x - p.x, y - p.y); go(p, x, y, (us && p.burst > 0 && d > 12 ? RUN * 1.08 : d > 70 ? 116 : 84) * spd * paceOf(p));
+    const d = hyp(x - p.x, y - p.y); go(p, x, y, (us && p.burst > 0 && d > 12 ? RUN * 1.08 : us ? (d > 40 ? 120 : 90) : d > 70 ? 116 : 84) * spd * paceOf(p));
   }
   const k = t.p[0]; if (!busy(k)) { if (own === k && !(t.human)) onBall(k, dt); else if (own !== k) keeper(k, dt); }
 }
