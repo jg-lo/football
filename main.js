@@ -153,7 +153,7 @@ let tagP = null, tagT = 0; // the name shows for a moment when control changes
 function drawPlayer(p, time) {
   const sp = hyp(p.vx, p.vy), side = p.side = Math.abs(p.fx) > Math.abs(p.fy) * (p.side ? .62 : 1); let dir = side ? 's' : p.fy > 0 ? 'd' : 'u', pose = sp > 14 ? (p.step | 0) % 4 : 'idle';
   const x = snap(p.rx), y = snap(p.ry);
-  if (p === p.t.ctrl ? G.owner === p && p.t.charge > .45 : p.wind > 0) pose = 'wind'; // leg back before a shot, theirs too
+  if (winding(p)) pose = 'wind'; // leg back before a shot, theirs too
   if (p.act === 'kick' || p.lunge > 0) pose = 'kick'; // a planted foot warns you a tackle is coming
   if (p.act === 'slide' || p.act === 'down') pose = 'slide'; if (p.act === 'dive') pose = 'dive';
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }

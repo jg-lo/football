@@ -1,6 +1,9 @@
 // The match itself: movement, ball, computer players. No drawing in here.
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
+// The computer side never looks at your buttons. It sees what you see: the ball, where players run and face, a leg drawn back,
+// a boot sliding in. And it sees each of those this many seconds late, like a person would.
+const eyes = t => .26 - .05 * t.skill - .03 * Math.min(1, t.wit);
 const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two forwards: a triangle, so there is always a pass on
 const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
@@ -23,7 +26,7 @@ let G = null;
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
     const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
-    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
+    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
   G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
@@ -112,6 +115,7 @@ function slide(p, lx, ly) {
   const m = hyp(dx, dy); if (m > .1) { p.fx = dx / m; p.fy = dy / m; }
   p.act = 'slide'; p.at = .36; const v = 225 * paceOf(p); p.vx = p.fx * v; p.vy = p.fy * v; p.hit = 0; ev('slide'); puff(p.x, p.y, 5, ['#3f8f40', '#7a5a3a'], 30, 40);
 }
+const winding = p => G.owner === p && (p === p.t.ctrl ? p.t.charge > .12 : p.wind > 0); // leg back: this is also what gets drawn
 const knock = (p, vx, vy) => { p.act = 'down'; p.at = .62; p.lunge = 0; p.vx = vx; p.vy = vy; p.wind = 0; if (p.t.ctrl === p) p.t.charge = -1; };
 
 /* ---- who you control ---- */
@@ -190,7 +194,7 @@ function onBall(p, dt) {
   if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)), [lo, hi] = bandOf(p), clear = (hi - lo) / .22; shoot(p, Math.random() < sk * .5 + wit * .3 * Math.min(1, clear) ? .8 : rand(.62, .3), side * GH * rand(.88, .5 + sk * .15 + wit * .15), .15 - sk * .1); } return; }
   p.think -= dt;
   // a sliding boot coming in: the sharper sides see it and hop the other way, a beat late
-  const boot = wit && opp.find(o => o.act === 'slide' && !o.hit && dist(o, p) < 46 && (p.x - o.x) * o.fx + (p.y - o.y) * o.fy > 0);
+  const boot = wit && opp.find(o => o.sliding > .13 && !o.hit && dist(o, p) < 46 && (p.x - o.x) * o.fx + (p.y - o.y) * o.fy > 0);
   if (boot && p.dodged !== boot && Math.random() < dt * wit * 14) { p.dodged = boot; const s = (p.x - boot.x) * -boot.fy + (p.y - boot.y) * boot.fx > 0 ? 1 : -1; p.tx = -boot.fy * s * .8 + t.dir * .35; p.ty = boot.fx * s * .8; p.think = .22; p.spurt = .2; } else if (!boot) p.dodged = null;
   if (wit && near < 40 && p.hold > .1) p.think -= dt * wit; // hurried, they look up sooner
   if (p.think <= 0) {
@@ -217,7 +221,7 @@ function keeper(p, dt) {
   const t = p.t, b = G.ball, sk = t.human ? t.gkSkill : t.skill, bx = Math.abs(b.x - t.ownX), own = G.owner, wit = t.wit, quick = F.shot;
   if (G.shot && !own && b.vx * t.dir < -90) {
     const tt = (p.x - b.x) / b.vx, py = b.y + b.vy * tt; p.seen += dt;
-    if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .1 - wit * .03) {
+    if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .05 - wit * .02) {
       const dy = py - p.y;
       if (Math.abs(dy) > 8 && tt < .4) { p.act = 'dive'; p.at = .55; p.fy = Math.sign(dy); p.fx = 0; p.vx = 0; p.vy = clamp(dy / Math.max(tt, .08), -(135 + sk * 75 + wit * 25) * quick, (135 + sk * 75 + wit * 25) * quick); return; }
       go(p, p.x, py, 85 + sk * 40); return;
@@ -229,7 +233,7 @@ function keeper(p, dt) {
   let off = 9 + clamp(bx * .07, 0, 20), lean = 0;
   if (!t.human && own && own.t !== t) { if (bx < 170) off += sk * 24 * clamp((170 - bx) / 80, 0, 1); lean = t.read * sk * 8; }
   { // he watches the shooter's body and edges that way, a little late: look one way and shoot the other
-    const o = own && own.t !== t && (own.t.charge > .2 || own.wind > 0) ? own : null; t.lean += ((o ? o.fy * 24 * wit : 0) - t.lean) * (1 - Math.exp(-(o ? 5 : 3) * dt)); lean += t.lean;
+    const o = own && own.t !== t && own.shaped > eyes(t) ? G.hist[Math.max(0, G.hist.length - 1 - Math.round(eyes(t) * 120))] : null; t.lean += ((o && o.o === own ? o.fy * 24 * wit : 0) - t.lean) * (1 - Math.exp(-(o ? 5 : 3) * dt)); lean += t.lean;
   } // come out to narrow the angle, lean to your favourite corner
   const u = off / Math.max(bx, off);
   go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22) + lean, -30, 30), 92);
@@ -261,7 +265,7 @@ function think(t, dt) {
   }
   const down = G.t[1 - t.i].score - t.score, push = !t.human && (down > 1 || (down > 0 && G.clock < 30)) ? t.wit * .1 : 0;
   const bu = (b.x - t.ownX) * t.dir / PW + push, bv = (b.y - CY) / (PH / 2), taken = new Set();
-  const shaping = !t.human && own && !us && (own.t.human ? own.t.charge > .5 - t.wit * .3 : own.wind > 0); // you can see him pull his leg back
+  const shaping = !t.human && own && !us && own.shaped > eyes(t) + .04; // he has pulled his leg back
   for (const p of free) {
     if (shaping && t.wit && p.cool <= 0 && !p.lunge && dist(p, b) < 26 + t.wit * 8 && Math.random() < dt * t.wit * 4) { // throw yourself in front of it
       const d = hyp(own.t.goalX - b.x, CY - b.y) || 1, x = b.x + (own.t.goalX - b.x) / d * 9 - p.x, y = b.y + (CY - b.y) / d * 9 - p.y, m = hyp(x, y) || 1; slide(p, x / m, y / m); p.cool = 1.3; continue;
@@ -326,7 +330,8 @@ function tick(dt, inp, inp2) { // inp2: the second player, when two people share
   for (const t of G.t) { t.inp = t.i ? inp2 : inp; t.swT -= dt; t.bufT -= dt; if (t.bufT <= 0) t.buf = ''; } G.kt += dt; G.targetT -= dt; if (G.targetT <= 0) G.target = null;
   const live = G.state === 'play';
   if (live) {
-    const o = G.owner; G.hist.push({ x: b.x, y: b.y, vx: o ? o.vx : b.vx, vy: o ? o.vy : b.vy }); if (G.hist.length > 60) G.hist.shift();
+    const o = G.owner; G.hist.push({ x: b.x, y: b.y, vx: o ? o.vx : b.vx, vy: o ? o.vy : b.vy, o, fy: o ? o.fy : 0 });
+    for (const p of G.all) { p.shaped = winding(p) ? p.shaped + dt : 0; p.sliding = p.act === 'slide' ? p.sliding + dt : 0; } // how long each has been showing it if (G.hist.length > 60) G.hist.shift();
     if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
     for (const t of G.t) if (t.ctrl && t.swT <= 0) { if (G.owner ? G.owner.t !== t : !G.target) autoSwitch(t, 70); else if (G.target && G.target.t !== t && G.kt > .1) autoSwitch(t, 30); } // follow their pass while it travels
     think(G.t[0], dt); think(G.t[1], dt);
