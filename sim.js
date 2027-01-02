@@ -8,7 +8,7 @@ const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two
 const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
-const RUN = 132, GRAV = 420, FRIC = 1.05;
+const WALK = 108, FLY = 146, RUN = 130, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
 const HOLD = .45, STRETCH = 3, KEEP_R = .36, KEEP_FAR = .7; // keepers
 const FRONT = 1, DRAG = .97; // a tackle from the front, and how much a man on your shoulder slows you
@@ -30,7 +30,7 @@ let G = null;
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
     const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, hit: 9, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
-    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
+    t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, gas: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
   G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, extra: 0, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
@@ -142,12 +142,20 @@ function manualSwitch(t) { // the best placed defender on the side you are holdi
   }
   if (best) { handOver(best); t.swT = 1.2; ev('switch'); }
 }
+// Two gears, and nobody presses a button for them. With a defender in front of you it is close control; into open grass you fly.
+function gear(p, dt) {
+  let fly = 1;
+  if (G.owner === p) { for (const o of G.t[1 - p.t.i].p) if (!o.gk && o.act !== 'down') { const x = o.x - p.x, y = o.y - p.y, d = hyp(x, y); if (d < 70 && x * p.fx + y * p.fy > d * .25) fly = 0; } }
+  else fly = dist(p, G.ball) > 32 ? 1 : .5;
+  if (p.spurt > 0) p.gas = 1; else p.gas += clamp(fly - p.gas, -5 * dt, 3.5 * dt);
+  return WALK + (FLY - WALK) * p.gas;
+}
 function control(p, inp, dt) {
   const t = p.t;
   const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
   const ax = m > .2 ? ix / hyp(ix, iy) : p.fx, ay = m > .2 ? iy / hyp(ix, iy) : p.fy;
   if (p.spurt > 0) p.spurt -= dt;
-  const sp = RUN * (has ? .98 * crowded(p) : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run * (has ? 1 : effort(t)));
+  const sp = gear(p, dt) * (has ? .98 * crowded(p) : 1) * (p.spurt > 0 ? 1.1 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run * (has ? 1 : effort(t)));
   if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, RUN); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
   else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
@@ -220,7 +228,7 @@ function onBall(p, dt) {
       if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
     }
   }
-  const sp = RUN * .98 * crowded(p) * (.84 + sk * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
+  const sp = gear(p, dt) * .98 * crowded(p) * (.84 + sk * .16) * paceOf(p) * (p.spurt > 0 ? 1.1 : 1); if (p.spurt > 0) p.spurt -= dt;
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
@@ -280,7 +288,7 @@ function think(t, dt) {
       else if (!own) { const q = G.target === p ? collect(p) : meet(p); go(p, q.x, q.y, RUN * spd * paceOf(p)); }
       else if (!t.human) { // get goal side and stay there, and run back when beaten
         const beaten = (p.x - sb.x) * t.dir > 4, d = dist(p, sb), st = beaten ? 12 : d < 30 ? -4 : 2;
-        go(p, sb.x + gx0 * st, sb.y + gy0 * st, RUN * spd * paceOf(p));
+        go(p, sb.x + gx0 * st, sb.y + gy0 * st, (beaten || d > 55 ? 142 : 120) * spd * paceOf(p));
         if (p.lunge > 0) { // plants a foot first, then goes where the ball was heading: a turn beats it
           p.wx *= .9; p.wy *= .9; p.lunge -= dt; if (p.lunge <= 0) { slide(p, p.lx, p.ly); p.cool = 1.5; }
         } else if (dist(p, b) < 27 && p.cool <= 0 && own.clean > .45 && Math.random() < dt * (.6 + t.skill * 2.4) * (beaten ? 1.5 : .8)) {
