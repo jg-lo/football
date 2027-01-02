@@ -11,7 +11,7 @@ function setLift(v) {
     time: mixF(1.15, .9, .84),    // how long a pass takes to arrive
     cap: mixF(370, 465, 540),    // fastest pass
     shot: mixF(.86, 1, 1.1),
-    accel: mixF(14, 18, 22),     // how sharply players turn
+    accel: mixF(15, 21, 24),     // how sharply players turn
     run: 1,       // your team only
     rough: mixF(1, 0, 0),        // bobbles
     flair: mixF(0, .5, 1),       // sparks, rings, confetti

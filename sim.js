@@ -156,7 +156,7 @@ function control(p, inp, dt) {
   if (inp.passHit || inp.shootHit) { t.buf = inp.passHit ? 'pass' : 'shoot'; t.bufT = .3; }
   if (has) {
     if (t.buf === 'pass') { t.buf = ''; if (inp.pass && p.hold > .06) t.pc = 0; else { pass(p, passOption(p, ax, ay), ax, ay); return; } }
-    if (t.pc >= 0) { t.pc += dt; if (!inp.pass || t.pc > .2) { pass(p, passOption(p, ax, ay), ax, ay, inp.pass); return; } }
+    if (t.pc >= 0) { t.pc += dt; if (!inp.pass || t.pc > .15) { pass(p, passOption(p, ax, ay), ax, ay, inp.pass); return; } }
     if (t.buf === 'shoot' && p.met && p.clean < .05 && t.hit < .35 && hyp(t.goalX - p.x, CY - p.y) < 210) { t.buf = ''; t.band = [.68, .9]; fire(p, t.hit < .2 ? .8 : .6, ax, ay, iy); return; } // pressed as the pass arrived: struck first time, and good timing makes it a screamer
     if (t.buf === 'shoot') { t.buf = ''; t.charge = p.clean > .12 ? 0 : .3; t.band = bandOf(p); if (!inp.shoot) { fire(p, .5, ax, ay, iy); return; } }
     if (t.charge >= 0) { t.charge += dt / CHARGE; if (!inp.shoot || t.charge > 1.12) fire(p, t.charge, ax, ay, iy); }
