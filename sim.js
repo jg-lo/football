@@ -10,7 +10,7 @@ const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 132, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
-const HOLD = .3, STRETCH = 3, KEEP_R = .36, KEEP_FAR = .7; // keepers
+const HOLD = .45, STRETCH = 3, KEEP_R = .36, KEEP_FAR = .7; // keepers
 const FRONT = 1, DRAG = .97; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .62, MATCH = 90;
 
