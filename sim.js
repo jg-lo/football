@@ -18,7 +18,7 @@ let G = null;
 
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
-    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0 };
+    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110 };
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
@@ -84,7 +84,7 @@ function shoot(p, ch, aimY, err) {
   b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = ch > 1 ? 150 : 24 + ch * 62;
   p.fx = Math.cos(a); p.fy = Math.sin(a);
   if (aimY !== null) G.rec.shots[t.i]++;
-  if (t.human) { G.bend = .5; G.bendBy = t; if (aimY !== null) { const o = G.t[1 - t.i]; o.read = o.read * .65 + clamp(aimY / GH, -1, 1) * .35; } } // their keeper remembers which corner you like
+  if (t.human) { G.bend = .5; G.bendBy = t; if (aimY !== null) { const o = G.t[1 - t.i]; o.read = o.read * .65 + clamp(aimY / GH, -1, 1) * .35; o.range = o.range * .6 + Math.abs(t.goalX - p.x) * .4; } } // they remember which corner you like, and how far out you try it
   ev(perfect ? 'rocket' : 'kick', ch); if (perfect) G.shake = 5; if (perfect) G.stop = .05;
   puff(p.x, p.y, perfect ? 14 : 6, ['#68c65a', '#3f8f40', '#7a5a3a']);
   G.excite = Math.min(1, G.excite + .3);
@@ -179,34 +179,40 @@ function bestPass(p) {
   return best;
 }
 function onBall(p, dt) {
-  const t = p.t, opp = G.t[1 - t.i].p, sk = t.skill, gd = hyp(t.goalX - p.x, CY - p.y), near = Math.min(...opp.filter(o => o.act !== 'down').map(o => dist(o, p)), 200);
-  if (p.gk) { p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; if (p.hold > .9) pass(p, bestPass(p), t.dir, 0); return; }
-  if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)); shoot(p, Math.random() < sk * .5 ? .8 : rand(.62, .3), side * GH * rand(.88, .5 + sk * .15), .15 - sk * .1); } return; }
+  const t = p.t, opp = G.t[1 - t.i].p, sk = t.skill, wit = t.wit, gd = hyp(t.goalX - p.x, CY - p.y), near = Math.min(...opp.filter(o => o.act !== 'down').map(o => dist(o, p)), 200);
+  if (p.gk) { p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; if (p.hold > .9 - wit * .4) pass(p, bestPass(p), t.dir, 0); return; }
+  if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)), [lo, hi] = sweet(p), clear = (hi - lo) / .22; shoot(p, Math.random() < sk * .5 + wit * .3 * Math.min(1, clear) ? .8 : rand(.62, .3), side * GH * rand(.88, .5 + sk * .15 + wit * .15), .15 - sk * .1); } return; }
   p.think -= dt;
+  // a sliding boot coming in: the sharper sides see it and hop the other way, a beat late
+  const boot = wit && opp.find(o => o.act === 'slide' && !o.hit && dist(o, p) < 46 && (p.x - o.x) * o.fx + (p.y - o.y) * o.fy > 0);
+  if (boot && p.dodged !== boot && Math.random() < dt * wit * 14) { p.dodged = boot; const s = (p.x - boot.x) * -boot.fy + (p.y - boot.y) * boot.fx > 0 ? 1 : -1; p.tx = -boot.fy * s * .8 + t.dir * .35; p.ty = boot.fx * s * .8; p.think = .22; p.spurt = .2; } else if (!boot) p.dodged = null;
   if (p.think <= 0) {
-    p.think = rand(.2, .1) + (1 - sk) * .16;
+    p.think = rand(.2, .1) + (1 - sk) * .16 - wit * .06;
     const open = lane(p, { x: t.goalX, y: CY }, opp.slice(1)) > 10, ang = Math.abs(p.y - CY) < 30 + Math.abs(t.goalX - p.x) * 1.4;
-    if (ang && (gd < 105 || (gd < 190 && open && Math.random() < .2 + sk * .3))) { p.wind = .24 - sk * .1; return; }
-    const m = bestPass(p);
-    if (m && ((near < 24 + sk * 16 && Math.random() < .3 + sk * .5) || (m.ps > 1.9 && Math.random() < .12 + sk * .25))) { pass(p, m, 0, 0, m.burst > 0 && Math.random() < sk); if (Math.random() < sk * 1.2) p.burst = 1.2; return; } // give and go
-    let bs = -99; const base = Math.atan2(CY - p.y, t.goalX - p.x);
+    if (ang && (gd < 105 + wit * 25 || (gd < 190 + wit * 15 && open && Math.random() < .2 + sk * .3 + wit * .35))) { p.wind = .24 - sk * .1 - wit * .03; return; }
+    const m = bestPass(p), eye = near < 24 + sk * 16 + wit * 6; // the sharper sides let it go before you arrive
+    if (m && ((eye && Math.random() < .3 + sk * .5) || (m.ps > 1.9 - wit * .25 && Math.random() < .12 + sk * .25 + wit * .2))) { pass(p, m, 0, 0, m.burst > 0 && Math.random() < sk); if (Math.random() < sk * 1.2) p.burst = 1.2; return; } // give and go
+    let bs = -99; const base = Math.atan2(CY - p.y, t.goalX - p.x), reach = wit ? [22, 44, 66] : [34];
     for (let i = -4; i <= 4; i++) {
-      const a = base + i * .42, x = p.x + Math.cos(a) * 34, y = p.y + Math.sin(a) * 34; let s = Math.cos(a - base) * 1.5 + rand(.25);
-      for (const o of opp) if (o.act !== 'down') { const d = hyp(o.x - x, o.y - y); if (d < 46) s -= (46 - d) / 20; }
-      if (x < L + 8 || x > R - 8 || y < T + 12 || y > B - 12) s -= 2;
+      const a = base + i * .42; let s = Math.cos(a - base) * 1.5 + rand(.25);
+      for (const r of reach) {
+        const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r, f = r / 115 * wit * .7, near = reach.length > 1 ? .55 : 1;
+        for (const o of opp) if (o.act !== 'down') { const d = hyp(o.x + o.vx * f - x, o.y + o.vy * f - y); if (d < 46) s -= (46 - d) / 20 * near; }
+        if (x < L + 8 || x > R - 8 || y < T + 12 || y > B - 12) s -= 2 * near;
+      }
       if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
     }
   }
-  const sp = (near < 60 && p.stam > .2 ? 128 : 93) * (.84 + sk * .16) * paceOf(p); p.stam = clamp(p.stam + (sp > 100 ? -dt / 3 : dt / 3), 0, 1);
+  const sp = (near < 60 && p.stam > .2 ? 128 : 93) * (.84 + sk * .16) * paceOf(p) * (p.spurt > 0 ? 1.1 : 1); if (p.spurt > 0) p.spurt -= dt; p.stam = clamp(p.stam + (sp > 100 ? -dt / 3 : dt / 3), 0, 1);
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
-  const t = p.t, b = G.ball, sk = t.human ? t.gkSkill : t.skill, bx = Math.abs(b.x - t.ownX), own = G.owner;
+  const t = p.t, b = G.ball, sk = t.human ? t.gkSkill : t.skill, bx = Math.abs(b.x - t.ownX), own = G.owner, wit = t.wit, quick = F.shot;
   if (G.shot && !own && b.vx * t.dir < -90) {
     const tt = (p.x - b.x) / b.vx, py = b.y + b.vy * tt; p.seen += dt;
-    if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .1) {
+    if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .1 - wit * .03) {
       const dy = py - p.y;
-      if (Math.abs(dy) > 8 && tt < .4) { p.act = 'dive'; p.at = .55; p.fy = Math.sign(dy); p.fx = 0; p.vx = 0; p.vy = clamp(dy / Math.max(tt, .08), -(135 + sk * 75), 135 + sk * 75); return; }
+      if (Math.abs(dy) > 8 && tt < .4) { p.act = 'dive'; p.at = .55; p.fy = Math.sign(dy); p.fx = 0; p.vx = 0; p.vy = clamp(dy / Math.max(tt, .08), -(135 + sk * 75 + wit * 25) * quick, (135 + sk * 75 + wit * 25) * quick); return; }
       go(p, p.x, py, 85 + sk * 40); return;
     }
   }
@@ -214,7 +220,10 @@ function keeper(p, dt) {
   if (!own && inBox && hyp(b.vx, b.vy) < 230) { const q = meet(p, 110), rival = Math.min(...G.t[1 - t.i].p.map(o => meet(o).t)); if (q.t < rival + .1) { go(p, q.x, q.y, 118); return; } }
   if (own && own.t !== t && dist(own, { x: t.ownX, y: CY }) < 58) { go(p, b.x, b.y, 88 + sk * 25); return; }
   let off = 9 + clamp(bx * .07, 0, 20), lean = 0;
-  if (!t.human && own && own.t !== t) { if (bx < 170) off += sk * 24 * clamp((170 - bx) / 80, 0, 1); lean = t.read * sk * 8; } // come out to narrow the angle, lean to your favourite corner
+  if (!t.human && own && own.t !== t) { if (bx < 170) off += sk * 24 * clamp((170 - bx) / 80, 0, 1); lean = t.read * sk * 8; }
+  { // he watches the shooter's body and edges that way, a little late: look one way and shoot the other
+    const o = own && own.t !== t && (own.t.charge > .2 || own.wind > 0) ? own : null; t.lean += ((o ? o.fy * 24 * wit : 0) - t.lean) * (1 - Math.exp(-(o ? 5 : 3) * dt)); lean += t.lean;
+  } // come out to narrow the angle, lean to your favourite corner
   const u = off / Math.max(bx, off);
   go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22) + lean, -30, 30), 92);
 }
@@ -243,8 +252,13 @@ function think(t, dt) {
     sb = press; const d = hyp(t.ownX - sb.x, CY - sb.y) || 1; gx0 = (t.ownX - sb.x) / d; gy0 = (CY - sb.y) / d;
     cover = free.filter(p => p !== chase).sort((a, c) => hyp(a.x - sb.x - gx0 * 30, a.y - sb.y - gy0 * 30) - hyp(c.x - sb.x - gx0 * 30, c.y - sb.y - gy0 * 30))[0] || null;
   }
-  const bu = (b.x - t.ownX) * t.dir / PW, bv = (b.y - CY) / (PH / 2), taken = new Set();
+  const down = G.t[1 - t.i].score - t.score, push = !t.human && (down > 1 || (down > 0 && G.clock < 30)) ? t.wit * .1 : 0;
+  const bu = (b.x - t.ownX) * t.dir / PW + push, bv = (b.y - CY) / (PH / 2), taken = new Set();
+  const shaping = !t.human && own && !us && (own.t.human ? own.t.charge > .5 - t.wit * .3 : own.wind > 0); // you can see him pull his leg back
   for (const p of free) {
+    if (shaping && t.wit && p.cool <= 0 && !p.lunge && dist(p, b) < 26 + t.wit * 8 && Math.random() < dt * t.wit * 4) { // throw yourself in front of it
+      const d = hyp(own.t.goalX - b.x, CY - b.y) || 1, x = b.x + (own.t.goalX - b.x) / d * 9 - p.x, y = b.y + (CY - b.y) / d * 9 - p.y, m = hyp(x, y) || 1; slide(p, x / m, y / m); p.cool = 1.3; continue;
+    }
     if (p === own) { onBall(p, dt); continue; }
     p.stam = Math.min(1, p.stam + dt / 4);
     if (theirs && G.kt < p.re) { p.wx *= .995; p.wy *= .995; continue; } // still running on from what they saw before
@@ -267,7 +281,7 @@ function think(t, dt) {
     }
     if (p === cover) { // second man fills the space between the ball and the goal
       const d = hyp(t.ownX - sb.x, CY - sb.y), g = Math.min(30, d * .5), h1 = HOME[p.n], w = .3 + t.skill * .7, fx = t.ownX + t.dir * PW * clamp(h1[0] * .7 + ((b.x - t.ownX) * t.dir / PW - .5) * .55 + .06, .07, .72), fy = CY + h1[1] * .55 * PH / 2;
-      const x = fx * (1 - w) + (sb.x + gx0 * g) * w, y = fy * (1 - w) + (sb.y + gy0 * g - Math.sign(sb.y - CY || 1) * 9) * w; go(p, x, y, (hyp(x - p.x, y - p.y) > 50 ? 120 : 90) * spd * paceOf(p)); continue;
+      const x = fx * (1 - w) + (sb.x + gx0 * g) * w, inRange = Math.abs(sb.x - t.ownX) < t.range + 50 ? t.wit : 0, y = fy * (1 - w) + (sb.y + gy0 * g - Math.sign(sb.y - CY || 1) * 9 * (1 - inRange) + t.read * 9 * inRange) * w; go(p, x, y, (hyp(x - p.x, y - p.y) > 50 ? 120 : 90) * spd * paceOf(p)); continue;
     }
     const h = HOME[p.n]; let x, y;
     if (us || (!own && G.last && G.last.t === t)) { // get open

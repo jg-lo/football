@@ -224,6 +224,7 @@ const rivals = v => HOME.map(() => ({ st: { pace: Math.min(v, 44), shot: v, skil
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
   G.t[0].gkSkill = [.95, .7, .45][run.level];
+  G.t[1].wit = [0, .4, .8][run.level];
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }
