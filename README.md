@@ -20,7 +20,7 @@ For **2 players** on one computer, pick it on the menu. The first gamepad you pl
 | Pass or switch | F | K |
 | Shoot or tackle | G | L |
 
-While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it. The band shrinks from far out, or with a defender on you.
+While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it. The band shrinks from far out.
 
 Menus work with the arrow keys and Enter, or a gamepad.
 

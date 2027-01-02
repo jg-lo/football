@@ -10,7 +10,7 @@ const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 132, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
-const HOLD = .4, STRETCH = 2, KEEP_R = .48, REACH = 1; // keepers
+const HOLD = .3, STRETCH = 2, KEEP_R = .36, KEEP_FAR = .7; // keepers
 const FRONT = 1.2, DRAG = .93; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .62, MATCH = 90;
 
@@ -19,9 +19,8 @@ const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
 const effort = t => { const a = G.owner ? G.owner.t : G.target && G.target.t; return !a ? 1 : a === t ? .98 : 1.02; };
 const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? DRAG : 1;
-function bandOf(p) { // the white band shrinks from far out, and with someone breathing down your neck
-  const [lo, hi] = sweet(p), gd = hyp(p.t.goalX - p.x, CY - p.y), near = Math.min(...G.t[1 - p.t.i].p.map(o => o.gk || o.act === 'down' ? 99 : dist(o, p)));
-  const k = clamp(1 - .35 * clamp((42 - near) / 26, 0, 1) - .55 * clamp((gd - 95) / 120, 0, 1), .25, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
+function bandOf(p) { // the white band is full size in front of goal, and narrows from far out
+  const [lo, hi] = sweet(p), k = clamp(1 - .4 * (hyp(p.t.goalX - p.x, CY - p.y) - 110) / 110, .6, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
 }
 const holdOf = p => clamp(1 + (p.st.skill - 40) * .013, .7, 1.8), biteOf = p => clamp(1 + (p.st.tackle - 40) * .011, .75, 1.65);
 
@@ -87,7 +86,7 @@ function pass(p, m, ax, ay, ahead) { // ahead: into space for a runner
 }
 function shoot(p, ch, aimY, err) {
   const b = G.ball, t = p.t, [lo, hi] = t.human && t.band || bandOf(p), perfect = ch >= lo && ch <= hi, pw = 1 + (p.st.shot - 40) * .002;
-  release(p); G.shot = 1; G.rocket = perfect ? 1 : 0; G.shotId = Math.random();
+  release(p); G.shot = 1; G.rocket = perfect ? 1 : 0; G.shotId = Math.random(); G.from = hyp(t.goalX - p.x, CY - p.y);
   for (const q of G.all) q.seen = 0;
   const v = (perfect ? 500 : 265 + Math.min(ch, 1) * 160) * pw * F.shot;
   let dx = t.goalX + t.dir * 8 - b.x, dy = CY + aimY - b.y;
@@ -401,11 +400,11 @@ function ballTick(dt, live) {
   for (const p of G.all) {
     if (p.cool > 0 || p.act === 'down' || p.act === 'rise') continue; const d = dist(p, b);
     if (p.gk) {
-      if (d < (p.act === 'dive' ? 13 : 11) + REACH && b.z < 25) {
+      if (d < (p.act === 'dive' ? 13 : 11) && b.z < 25) {
         if (!G.shot || sp < 150) { take(p); return; }
         if (p.beat === G.shotId) continue;
         const sk = p.t.human ? p.t.gkSkill : p.t.skill;
-        if (Math.random() > ((G.rocket ? KEEP_R : .84) + sk * (G.rocket ? .3 : .13)) * legs()) { p.beat = G.shotId; continue; }
+        if (Math.random() > ((G.rocket ? KEEP_R + (KEEP_FAR - KEEP_R) * clamp((G.from - 80) / 90, 0, 1) : .84) + sk * (G.rocket ? .3 : .13)) * legs()) { p.beat = G.shotId; if (G.rocket) knock(p, b.vx * .25, b.vy * .25); continue; } // a screamer takes him with it
         G.rec.saves[p.t.i]++; G.excite = Math.min(1, G.excite + .4);
         if (G.rocket ? Math.random() < HOLD : sp < 380) { p.act = ''; p.at = 0; take(p); ev('save'); return; }
         b.vx = p.t.dir * rand(130, 50); b.vy = (Math.sign(b.y - CY) || 1) * rand(330, 220); b.vz = 70; /* pushed wide, not back out to the striker */ G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .3; if (p.act === 'dive') p.at = Math.min(p.at, .1); G.shake = 3; G.stop = .04; ev('save'); puff(b.x, b.y, 8, ['#fff8ea']); return; // and he is up again quickly
@@ -416,7 +415,7 @@ function ballTick(dt, live) {
     const mine = G.target === p, reach = (mine ? 13 : p === p.t.ctrl ? 11 : 8) + (!mine && G.kick && G.kick !== p.t ? STRETCH : 0); // reading a pass and getting a foot to it pays
     if (d < reach && b.z < 16) {
       if (G.shot && sp > 215 && G.last !== p) { // block
-        if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); { const a = Math.atan2(b.vy, b.vx) + rand(.3, -.3); b.vx = Math.cos(a) * sp * .55; b.vy = Math.sin(a) * sp * .55; G.rocket = 0; G.bend = 0; } G.shake = 4; ev('tackle'); p.cool = 1; continue; }
+        if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); b.vx *= .65; b.vy *= .65; G.shake = 4; ev('tackle'); p.cool = 1; continue; }
         const a = Math.atan2(b.y - p.y, b.x - p.x) + rand(.6, -.6); b.vx = Math.cos(a) * sp * .4; b.vy = Math.sin(a) * sp * .4; b.vz = 50; G.shot = 0; G.bend = 0; G.last = p; p.cool = .15; ev('wall', .7); return;
       }
       if (!mine && sp > 215 && G.last && G.last.t !== p.t) { // a stretching foot only gets a touch on a fast pass

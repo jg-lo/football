@@ -315,7 +315,7 @@ if (!(Array.isArray(duo.pick) && TB[duo.pick[0]] && TB[duo.pick[1]]) || clash(..
 const onPad = i => padList().length > 1 - i; // the first gamepad is player 2's
 const duoKeys = i => onPad(i) ? [['Stick', 'Move'], ['A', 'Pass or switch'], ['B', 'Shoot or tackle']] : i ? [['Arrows', 'Move'], ['K', 'Pass or switch'], ['L', 'Shoot or tackle']] : [['WASD', 'Move'], ['F', 'Pass or switch'], ['G', 'Shoot or tackle']];
 function startDuo() {
-  const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .35;
+  const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .7;
 }
 function duoResult(a, b, stat) {
   const w = a > b ? 0 : 1; duo.wins[w]++; SFX.cup();
