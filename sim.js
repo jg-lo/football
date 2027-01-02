@@ -9,6 +9,7 @@ const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 120, GRAV = 420, FRIC = 1.05;
+const STRETCH = 5; // how much further a defender reaches to cut out a pass
 const FRONT = 1.4, DRAG = .83; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
@@ -414,7 +415,7 @@ function ballTick(dt, live) {
       continue;
     }
     if (p.act === 'slide') { if (d < 12 && b.z < 10 && !p.hit) { p.hit = 1; b.vx = p.fx * 190; b.vy = p.fy * 190; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .05; ev('pass'); } continue; }
-    const mine = G.target === p, reach = mine ? 13 : p === p.t.ctrl ? 11 : 8;
+    const mine = G.target === p, reach = (mine ? 13 : p === p.t.ctrl ? 11 : 8) + (!mine && G.kick && G.kick !== p.t && !TWO() ? STRETCH : 0); // reading a pass and getting a foot to it pays
     if (d < reach && b.z < 16) {
       if (G.shot && sp > 215 && G.last !== p) { // block
         if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); { const a = Math.atan2(b.vy, b.vx) + rand(.3, -.3); b.vx = Math.cos(a) * sp * .55; b.vy = Math.sin(a) * sp * .55; G.rocket = 0; G.bend = 0; } G.shake = 4; ev('tackle'); p.cool = 1; continue; }
