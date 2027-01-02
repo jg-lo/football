@@ -8,11 +8,11 @@ const HOME = [[.02, 0], [.25, 0], [.55, -.56], [.55, .56]]; // keeper, back, two
 const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
-const RUN = 120, GRAV = 420, FRIC = 1.05;
+const RUN = 132, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
 const HOLD = .4, STRETCH = 2, KEEP_R = .48, REACH = 1; // keepers
 const FRONT = 1.2, DRAG = .93; // a tackle from the front, and how much a man on your shoulder slows you
-const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
+const SWEET = [.68, .9], CHARGE = .62, MATCH = 90;
 
 // Player stats run 1 to 99. These values play exactly like the plain cup mode.
 const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };

@@ -159,7 +159,7 @@ function drawPlayer(p, time) {
   if ((G.state === 'goal' && p.t.i === G.cheer) || (G.state === 'end' && p.t.score > G.t[1 - p.t.i].score)) { if (!busy(p) && Math.sin(time * 14 + p.n) > -.4) { pose = 'cheer'; if (sp < 14) dir = 'd'; } }
   const hop = pose === 'cheer' && sp < 14 && !still ? Math.round(Math.abs(Math.sin(time * 9 + p.n)) * 5) : 0, im = sprite(p.look, dir, pose), flip = dir === 's' && p.fx < 0;
   cx.save(); cx.translate(x, y - hop); if (flip) cx.scale(-1, 1);
-  if (LIFT > .75 && sp > 124 && p === p.t.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
+  if (LIFT > .75 && sp > 134 && p === p.t.ctrl && !busy(p) && !still) { cx.fillStyle = '#ffffff66'; for (let i = 0; i < 3; i++) { const q = 6 + (time * 60 + i * 5 + p.n * 3) % 9; if (dir === 's') cx.fillRect(-q - 5, -15 + i * 5, 5, 1); else cx.fillRect(-4 + i * 4, dir === 'u' ? q - 4 : -q - 17, 1, 5); } }
   if (pose === 'slide' || pose === 'dive') cx.drawImage(im, -12, -17); else cx.drawImage(im, -9, -20);
   cx.restore();
   if (p.act === 'down') { cx.fillStyle = '#ffd02e'; for (let i = 0; i < 3; i++) cx.fillRect(Math.round(x - 3 + Math.cos(time * 9 + i * 2.1) * 7), Math.round(y - 17 + Math.sin(time * 9 + i * 2.1) * 2), 2, 2); }
