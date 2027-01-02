@@ -408,7 +408,7 @@ function ballTick(dt, live) {
     const mine = G.target === p, reach = mine ? 13 : p === p.t.ctrl ? 11 : 8;
     if (d < reach && b.z < 16) {
       if (G.shot && sp > 215 && G.last !== p) { // block
-        if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); b.vx *= .8; b.vy *= .8; G.shake = 4; ev('tackle'); p.cool = 1; continue; }
+        if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); { const a = Math.atan2(b.vy, b.vx) + rand(.3, -.3); b.vx = Math.cos(a) * sp * .55; b.vy = Math.sin(a) * sp * .55; G.rocket = 0; G.bend = 0; } G.shake = 4; ev('tackle'); p.cool = 1; continue; }
         const a = Math.atan2(b.y - p.y, b.x - p.x) + rand(.6, -.6); b.vx = Math.cos(a) * sp * .4; b.vy = Math.sin(a) * sp * .4; b.vz = 50; G.shot = 0; G.bend = 0; G.last = p; p.cool = .15; ev('wall', .7); return;
       }
       if (!mine && sp > 215 && G.last && G.last.t !== p.t) { // a stretching foot only gets a touch on a fast pass
