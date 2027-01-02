@@ -221,10 +221,17 @@ const inkOn = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i 
 function big(t, small = '', hold = 1.1, col = '#2b1735') { const e = $('big'); e.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; e.append(s); } e.style.setProperty('--band', col); e.style.setProperty('--word', inkOn(col)); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); bigT = hold; }
 function startDemo() { setLift(.5); const a = pick; let b = 0; while (clash(a, b)) b++; buildGround(TB[a], TB[b]); newMatch(TB[a], TB[b], .7, .6, false); dressAll(TB[a], TB[b]); G.demo = true; }
 const rivals = v => HOME.map(() => ({ st: { pace: Math.min(v, 44), shot: v, skill: v, tackle: v } })); // how good the other team is
+// How you have been doing lately, from -.3 to 1. It moves between matches, never during one, and it makes the other side
+// play smarter: closing down shots, hopping over slides, passing sooner. It never touches their stats or speed.
+const form = () => M && M.club ? club.form ?? (club.played > 5 ? .4 : 0) : store.get('pf-form', 0);
+function sharpen(base, f) { const t = G.t[1]; t.wit = window.WIT ?? clamp(base + f, 0, 1.15); t.skill = clamp(t.skill + f * .12, 0, 1); if (f >= .35) $('inText').textContent += ' Word is out about you: this lot have done their homework.'; }
+function shiftForm(gd) {
+  const f = clamp(form() + (gd > 3 ? .25 : gd > 1 ? .15 : gd > 0 ? .06 : gd > -3 ? -.12 : -.2), -.3, 1); if (M.club) club.form = f; else store.set('pf-form', f);
+}
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
   G.t[0].gkSkill = [.95, .7, .45][run.level];
-  G.t[1].wit = [0, .4, .8][run.level];
+  sharpen([0, .35, .85][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }
@@ -294,6 +301,7 @@ function drawCalls(dt) {
 function wipe() { const w = $('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
 function finish() {
   const [a, b] = G.t.map(t => t.score), won = a > b, stat = `Shots ${G.rec.shots.join(' - ')}. Saves ${G.rec.saves.join(' - ')}.`; setMode('over');
+  if (!M.duo) shiftForm(a - b);
   if (M.club) clubResult();
   else if (M.duo) duoResult(a, b, stat);
   else if (won) {

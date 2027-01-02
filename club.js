@@ -101,7 +101,7 @@ function playClub() {
   const where = final ? `Final at the ${GROUNDS[venue].toLowerCase()}` : `${cup ? 'Cup tie' : atHome() ? 'Home' : 'Away'}${{ rain: ', in the rain', snow: ', in the snow', night: ', under lights', dusk: ', at dusk', sun: '' }[sky]}`;
   begin({ club: true, lift: d / 4, a: club.team, b: club.opp, venue, fill, sky, title: fixtureName(), small: `${where}. Sponsor goal: ${GOALS[club.goal].t.toLowerCase()}` }, .55, sk, mine, rivalLooks(club.opp).map(look => ({ st, look })));
   G.t[0].gkSkill = Math.min(1, club.squad[0].st.saves / 100 + .15);
-  G.t[1].wit = clamp(d * .17 + (str - .3) * .15, 0, 1.15);
+  sharpen(d * .17 + (str - .3) * .15, form() * (.5 + Math.min(d, 4) * .125)); // early leagues only half feel your form, so a good run still gets you promoted
 }
 let review = null;
 function clubResult() {
