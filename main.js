@@ -228,7 +228,7 @@ function shiftForm(gd) {
 }
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
-  G.t[0].gkSkill = [.95, .75, .6][run.level];
+  G.t[0].gkSkill = [.95, .75, .5][run.level];
   sharpen([0, .35, .85][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
 }
 let M = null; // the match on screen: { a, b, title, small, club }

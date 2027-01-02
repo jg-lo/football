@@ -10,16 +10,15 @@ const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 120, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
-const HOLD = .45, STRETCH = 5, KEEP_R = .6, REACH = 1; // keepers
-const FRONT = 1.4, DRAG = .83; // a tackle from the front, and how much a man on your shoulder slows you
+const HOLD = .4, STRETCH = 2, KEEP_R = .48, REACH = 1; // keepers
+const FRONT = 1.2, DRAG = .93; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
 // Player stats run 1 to 99. These values play exactly like the plain cup mode.
 const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
-const TWO = () => G.t[1].human; // two people are already two good defences, so the help for defenders is lighter
-const effort = t => { const a = G.owner ? G.owner.t : G.target && G.target.t; return !a ? 1 : a === t ? (TWO() ? .99 : .95) : TWO() ? 1 : 1.03; };
-const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? (TWO() ? .96 : DRAG) : 1;
+const effort = t => { const a = G.owner ? G.owner.t : G.target && G.target.t; return !a ? 1 : a === t ? .98 : 1.02; };
+const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? DRAG : 1;
 function bandOf(p) { // the white band shrinks from far out, and with someone breathing down your neck
   const [lo, hi] = sweet(p), gd = hyp(p.t.goalX - p.x, CY - p.y), near = Math.min(...G.t[1 - p.t.i].p.map(o => o.gk || o.act === 'down' ? 99 : dist(o, p)));
   const k = clamp(1 - .35 * clamp((42 - near) / 26, 0, 1) - .55 * clamp((gd - 95) / 120, 0, 1), .25, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
@@ -414,7 +413,7 @@ function ballTick(dt, live) {
       continue;
     }
     if (p.act === 'slide') { if (d < 12 && b.z < 10 && !p.hit) { p.hit = 1; b.vx = p.fx * 190; b.vy = p.fy * 190; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .05; ev('pass'); } continue; }
-    const mine = G.target === p, reach = (mine ? 13 : p === p.t.ctrl ? 11 : 8) + (!mine && G.kick && G.kick !== p.t && !TWO() ? STRETCH : 0); // reading a pass and getting a foot to it pays
+    const mine = G.target === p, reach = (mine ? 13 : p === p.t.ctrl ? 11 : 8) + (!mine && G.kick && G.kick !== p.t ? STRETCH : 0); // reading a pass and getting a foot to it pays
     if (d < reach && b.z < 16) {
       if (G.shot && sp > 215 && G.last !== p) { // block
         if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); { const a = Math.atan2(b.vy, b.vx) + rand(.3, -.3); b.vx = Math.cos(a) * sp * .55; b.vy = Math.sin(a) * sp * .55; G.rocket = 0; G.bend = 0; } G.shake = 4; ev('tackle'); p.cool = 1; continue; }
