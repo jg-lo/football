@@ -360,6 +360,7 @@ function hud() {
   if ($('tPass').textContent !== a) { $('tPass').textContent = a; $('tShoot').textContent = b; }
   const h = M && M.duo ? (duo.wins[0] + duo.wins[1] || G.demo ? '' : INPUTS.map((_, i) => 'P' + (i + 1) + ': ' + duoKeys(i).slice(1, 3).map(([k, w]) => k + ' ' + w.toLowerCase()).join(', ')).join('      ')) : tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
 }
+function playTune() { bandSize = mode === 'club' && club ? Math.min(club.div, 4) : 4; musicLevel(mode === 'play' || mode === 'pause' ? 0 : .9); } // matches belong to the crowd; the club's band grows with each league
 const STEP = 1 / 120, TURBO = 1.25; let turbo = store.get('pf-turbo', 0);
 function frame(ms) {
   requestAnimationFrame(frame); const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - prev || 0)); prev = now;
@@ -373,7 +374,7 @@ function frame(ms) {
     if (mode === 'play') hud();
     camStep(dt);
   }
-  flareStep(dt); crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); musicLevel(mode === 'play' || mode === 'pause' ? 0 : 1); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
+  flareStep(dt); crowdLevel(mode === 'play' ? .1 + G.excite * .4 : 0); playTune(); if (mode === 'play' && G.state === 'play' && hold <= 0) chant(dt, G.excite);
   if (bigT > 0 && (bigT -= dt) <= 0) $('big').textContent = '';
   drawBits(dt); padMenu();
   if (mode === 'club') drawScene(now, dt); else { draw(now); drawCalls(mode === 'play' ? dt : 0); }
