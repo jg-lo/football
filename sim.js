@@ -99,6 +99,9 @@ function take(p) {
   b.vx = b.vy = b.vz = 0; for (const q of G.all) { q.contact = 0; q.lunge = 0; }
   p.tx = p.t.dir; p.ty = 0; p.gx = 0;
   if (p.gk) p.hold = 0;
+  else if (!p.t.human && p.t.wit && Math.random() < p.t.wit) { // sharp sides take their first touch away from trouble, the same one you have
+    const o = G.t[1 - p.t.i].p.filter(q => q.act !== 'down').sort((a, c) => dist(a, p) - dist(c, p))[0], d = dist(o, p) || 1; if (d < 60) { const x = (p.x - o.x) / d + p.t.dir * .7, y = (p.y - o.y) / d + (Math.abs(p.y - CY) > PH * .38 ? -Math.sign(p.y - CY) * .8 : 0), m = hyp(x, y) || 1; p.tx = x / m; p.ty = y / m; p.spurt = .28; p.think = .16; }
+  }
   if (p.t.human) setCtrl(p); autoSwitch(G.t[1 - p.t.i], 24);
   ev('trap');
 }
@@ -189,6 +192,7 @@ function onBall(p, dt) {
   // a sliding boot coming in: the sharper sides see it and hop the other way, a beat late
   const boot = wit && opp.find(o => o.act === 'slide' && !o.hit && dist(o, p) < 46 && (p.x - o.x) * o.fx + (p.y - o.y) * o.fy > 0);
   if (boot && p.dodged !== boot && Math.random() < dt * wit * 14) { p.dodged = boot; const s = (p.x - boot.x) * -boot.fy + (p.y - boot.y) * boot.fx > 0 ? 1 : -1; p.tx = -boot.fy * s * .8 + t.dir * .35; p.ty = boot.fx * s * .8; p.think = .22; p.spurt = .2; } else if (!boot) p.dodged = null;
+  if (wit && near < 40 && p.hold > .1) p.think -= dt * wit; // hurried, they look up sooner
   if (p.think <= 0) {
     p.think = rand(.2, .1) + (1 - sk) * .16 - wit * .06;
     const open = lane(p, { x: t.goalX, y: CY }, opp.slice(1)) > 10, ang = Math.abs(p.y - CY) < 30 + Math.abs(t.goalX - p.x) * 1.4;
