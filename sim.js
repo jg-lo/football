@@ -9,6 +9,7 @@ const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 120, GRAV = 420, FRIC = 1.05;
+const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
 const HOLD = .45, STRETCH = 5, KEEP_R = .6, REACH = 1; // keepers
 const FRONT = 1.4, DRAG = .83; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
@@ -33,7 +34,7 @@ function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
-  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
+  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, extra: 0, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
   G.all = [...G.t[0].p, ...G.t[1].p];
   kickoff(Math.random() < .5 ? 0 : 1);
   return G;
@@ -222,7 +223,7 @@ function onBall(p, dt) {
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
-  const t = p.t, b = G.ball, sk = t.human ? t.gkSkill : t.skill, bx = Math.abs(b.x - t.ownX), own = G.owner, wit = t.wit, quick = F.shot;
+  const t = p.t, b = G.ball, sk = (t.human ? t.gkSkill : t.skill) * legs(), bx = Math.abs(b.x - t.ownX), own = G.owner, wit = t.wit, quick = F.shot;
   if (G.shot && !own && b.vx * t.dir < -90) {
     const tt = (p.x - b.x) / b.vx, py = b.y + b.vy * tt; p.seen += dt;
     if (tt > 0 && tt < .95 && Math.abs(py - CY) < GH + 12 && p.seen > .2 - sk * .05 - wit * .02) {
@@ -339,7 +340,7 @@ function tick(dt, inp, inp2) { // inp2: the second player, when two people share
   if (live) {
     const o = G.owner; G.hist.push({ x: b.x, y: b.y, vx: o ? o.vx : b.vx, vy: o ? o.vy : b.vy, o, fy: o ? o.fy : 0 });
     for (const p of G.all) { p.shaped = winding(p) ? p.shaped + dt : 0; p.sliding = p.act === 'slide' ? p.sliding + dt : 0; } // how long each has been showing it if (G.hist.length > 60) G.hist.shift();
-    if (!G.golden) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
+    if (G.golden) G.extra += dt; else { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; if (G.t[0].score === G.t[1].score) { G.golden = true; ev('golden'); } else { G.state = 'end'; G.st = 1; ev('end'); } } }
     for (const t of G.t) if (t.ctrl && t.swT <= 0) { if (G.owner ? G.owner.t !== t : !G.target) autoSwitch(t, 70); else if (G.target && G.target.t !== t && G.kt > .1) autoSwitch(t, 30); } // follow their pass while it travels
     think(G.t[0], dt); think(G.t[1], dt);
     for (const t of G.t) if (t.ctrl) { const c = t.ctrl; if (!busy(c)) control(c, t.inp, dt); else if (t.inp.passHit && !(G.owner && G.owner.t === t)) manualSwitch(t); }
@@ -410,7 +411,7 @@ function ballTick(dt, live) {
         if (!G.shot || sp < 150) { take(p); return; }
         if (p.beat === G.shotId) continue;
         const sk = p.t.human ? p.t.gkSkill : p.t.skill;
-        if (Math.random() > (G.rocket ? KEEP_R : .84) + sk * (G.rocket ? .3 : .13)) { p.beat = G.shotId; continue; }
+        if (Math.random() > ((G.rocket ? KEEP_R : .84) + sk * (G.rocket ? .3 : .13)) * legs()) { p.beat = G.shotId; continue; }
         G.rec.saves[p.t.i]++; G.excite = Math.min(1, G.excite + .4);
         if (G.rocket ? Math.random() < HOLD : sp < 380) { p.act = ''; p.at = 0; take(p); ev('save'); return; }
         b.vx = p.t.dir * rand(130, 50); b.vy = (Math.sign(b.y - CY) || 1) * rand(330, 220); b.vz = 70; /* pushed wide, not back out to the striker */ G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .3; if (p.act === 'dive') p.at = Math.min(p.at, .1); G.shake = 3; G.stop = .04; ev('save'); puff(b.x, b.y, 8, ['#fff8ea']); return; // and he is up again quickly
