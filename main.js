@@ -361,7 +361,7 @@ function hud() {
   if ($('tPass').textContent !== a) { $('tPass').textContent = a; $('tShoot').textContent = b; }
   const h = M && M.duo ? (duo.wins[0] + duo.wins[1] || G.demo ? '' : INPUTS.map((_, i) => 'P' + (i + 1) + ': ' + duoKeys(i).slice(1, 3).map(([k, w]) => k + ' ' + w.toLowerCase()).join(', ')).join('      ')) : tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
 }
-function playTune() { bandSize = mode === 'club' && club ? Math.min(club.div, 4) : 4; musicLevel(mode === 'play' || mode === 'pause' ? 0 : .9); } // matches belong to the crowd; the club's band grows with each league
+function playTune() { musicLevel(mode === 'play' || mode === 'pause' ? 0 : .55); } // matches belong to the crowd
 const STEP = 1 / 120;
 function frame(ms) {
   requestAnimationFrame(frame); const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - prev || 0)); prev = now;

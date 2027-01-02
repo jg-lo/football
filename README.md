@@ -34,5 +34,6 @@ The club saves by itself in your browser after every match and purchase, with a 
 - `club.js`: club mode, seasons and cups
 - `save.js`: saving, backups and save codes
 - `art.js`: pixel art and venues
-- `sound.js`: sound effects and music, all synthesised
+- `sound.js`: sound effects, all synthesised, and the menu music
+- `music/`: the menu tune, "Cumbish" by Kevin MacLeod, public domain, from FreePD
 - `index.html`, `style.css`: page and layout
