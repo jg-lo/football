@@ -35,7 +35,8 @@ const SFX = {
   kick(p) {
     if (LIFT < .25) { tone(130, 60, .07, .38, 'triangle'); hiss(500, .05, .3); return; } if (LIFT > .75) { tone(110, 34, .2, .7, 'sine'); hiss(5200, .03, .4); }
     tone(190 + p * 60, 55, .11, .5, 'triangle'); hiss(1800, .05, .3); },
-  pass() {
+  pass(move) {
+    if (move) tone(392 * 2 ** ([0, 2, 4, 7, 9, 12][move - 1] / 12), 392 * 2 ** ([0, 2, 4, 7, 9, 12][move - 1] / 12), .16, .09, 'triangle'); // a good move climbs the scale
     if (LIFT < .25) { tone(170, 90, .05, .26, 'triangle'); hiss(420, .04, .2); return; } if (LIFT > .75) { hiss(4600, .06, .22); tone(520, 190, .05, .12, 'triangle'); }
     tone(240, 90, .07, .32, 'triangle'); hiss(2200, .03, .15); },
   rocket() {
@@ -58,6 +59,7 @@ const SFX = {
   build() { for (let i = 0; i < 3; i++) { tone(160, 70, .07, .4, 'square', i * .11); hiss(1500, .05, .4, i * .11); } tone(523, 1047, .2, .12, 'square', .36); },
   tick() { tone(1200, 1150, .05, .09); },
   bark(w = 0) { tone(520, 260, .09, .28, 'sawtooth', w); tone(480, 220, .1, .24, 'sawtooth', w + .16); },
+  ole(move) { if (LIFT < .25) return; yell('ole', .1 + move * .05); },
   ooh() { if (LIFT < .25) return; yell('ooh', .32); hiss(420, .7, .6); },
   ui() { tone(520, 780, .06, .12, 'square'); },
   cup() { [523, 523, 523, 698, 880, 784, 698, 880, 1047].forEach((f, i) => tone(f, f, .17, .14, 'square', i * .14)); },
@@ -79,10 +81,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { son
 const yells = {}; let crowdPan = 0;
 const VOWEL = { ah: [760, 1180, 2600], oh: [480, 860, 2500], eh: [560, 1750, 2500] };
 async function makeCrowd() {
-  const sr = ac.sampleRate, live = ac; for (const [name, secs, people, kind] of [['cheer', 3, 34, 0], ['ooh', 1.5, 26, 1], ['babble', 7, 46, 2]]) {
+  const sr = ac.sampleRate, live = ac; for (const [name, secs, people, kind] of [['cheer', 3, 34, 0], ['ooh', 1.5, 26, 1], ['babble', 7, 46, 2], ['ole', .95, 60, 3]]) {
     const o = new OfflineAudioContext(1, secs * sr, sr);
     for (let i = 0; i < people; i++) {
-      const t = kind === 2 ? Math.random() * (secs - 1) + .05 : Math.random() * (kind ? .12 : .35), d = kind === 2 ? .25 + Math.random() * .6 : secs - t - .15 - Math.random() * secs * .3, f = (Math.random() < .35 ? 210 : 120) * (.85 + Math.random() * .5) * (kind ? 1 : 1.5), v = o.createOscillator(), g = o.createGain(), vw = VOWEL[kind === 1 ? 'oh' : ['ah', 'eh', 'oh', 'ah'][i % 4]];
+      const t = kind === 3 ? i % 2 * .25 + Math.random() * .06 : kind === 2 ? Math.random() * (secs - 1) + .05 : Math.random() * (kind ? .12 : .35), d = kind === 3 ? (i % 2 ? .5 : .27) : kind === 2 ? .25 + Math.random() * .6 : secs - t - .15 - Math.random() * secs * .3, f = (Math.random() < .35 ? 210 : 120) * (.85 + Math.random() * .5) * (kind === 3 ? 1 + i % 2 * .2 : kind ? 1 : 1.5), v = o.createOscillator(), g = o.createGain(), vw = VOWEL[kind === 3 ? (i % 2 ? 'eh' : 'oh') : kind === 1 ? 'oh' : ['ah', 'eh', 'oh', 'ah'][i % 4]];
       v.type = 'sawtooth'; v.frequency.setValueAtTime(f * (kind === 1 ? 1.15 : .8), t); v.frequency.linearRampToValueAtTime(f * (kind === 1 ? 1.3 : 1.12), t + d * .22); v.frequency.linearRampToValueAtTime(f * (kind === 1 ? .8 : .92), t + d);
       const w = o.createOscillator(), wg = o.createGain(); w.frequency.value = 4 + Math.random() * 4; wg.gain.value = 25 + Math.random() * 35; w.connect(wg).connect(v.detune); w.start(t); w.stop(t + d);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 + Math.random() * .05, t + Math.min(.14, d * .3)); g.gain.setTargetAtTime(0, t + d * .6, d * .16);

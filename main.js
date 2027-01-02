@@ -116,7 +116,7 @@ function draw(time) {
   drawRings(); if (LIFT < .25) dog(time);
   // ball trail
   if (G.stop <= 0) { G.trail.push([b.rx, b.ry - b.z]); if (G.trail.length > 6 + F.flair * 12) G.trail.shift(); }
-  if (!G.owner && hyp(b.vx, b.vy) > 230 && LIFT > .25 && (G.shot || LIFT < .75)) G.trail.forEach(([x, y], i) => { if (LIFT > .75) i -= G.trail.length - 12; const n = Math.max(1, G.rocket ? 1 + i / (2.6 - F.flair * .8) : i / (6 - F.flair * 2.2)); cx.fillStyle = G.rocket ? (i > 8 ? '#fff8ea' : i > 4 ? '#ffd02e' : '#ff4d4d') : LIFT > .75 ? '#c9f4ffaa' : '#ffffff70'; cx.fillRect(snap(x - n / 2), snap(y - 2 - n / 2), Math.ceil(n), Math.ceil(n)); });
+  if (!G.owner && hyp(b.vx, b.vy) > (G.move > 1 ? 110 : 230) && LIFT > .25 && (G.shot || LIFT < .75 || G.move > 1)) G.trail.forEach(([x, y], i) => { if (LIFT > .75) i -= G.trail.length - 12; const n = Math.max(1, G.rocket ? 1 + i / (2.6 - F.flair * .8) : i / (6 - F.flair * 2.2)); cx.fillStyle = G.rocket ? (i > 8 ? '#fff8ea' : i > 4 ? '#ffd02e' : '#ff4d4d') : G.move > 1 && !G.shot ? '#ffd02e' + ['70', '90', 'b0', 'd0', 'f0'][G.move - 2] : LIFT > .75 ? '#c9f4ffaa' : '#ffffff70'; cx.fillRect(snap(x - n / 2), snap(y - 2 - n / 2), Math.ceil(n), Math.ceil(n)); });
   // everyone, back to front
   const list = G.all.map(p => [p.ry, p]); list.push([b.ry + (G.owner && G.owner.fy < -.3 ? -2 : 1), null]); list.sort((m, n) => m[0] - n[0]);
   for (const [, p] of list) p ? drawPlayer(p, time) : drawBall(b);

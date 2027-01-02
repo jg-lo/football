@@ -19,8 +19,8 @@ const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
 const effort = t => { const a = G.owner ? G.owner.t : G.target && G.target.t; return !a ? 1 : a === t ? .99 : 1.02; };
 const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? DRAG : 1;
-function bandOf(p) { // the white band is full size in front of goal, and narrows from far out
-  const [lo, hi] = sweet(p), k = clamp(1 - .4 * (hyp(p.t.goalX - p.x, CY - p.y) - 110) / 110, .6, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
+function bandOf(p) { // the white band is full size in front of goal, narrows from far out, and grows with every pass in the move
+  const [lo, hi] = sweet(p), k = clamp(1 - .4 * (hyp(p.t.goalX - p.x, CY - p.y) - 110) / 110, .6, 1) * (1 + .06 * G.move); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
 }
 const holdOf = p => clamp(1 + (p.st.skill - 40) * .013, .7, 1.8), biteOf = p => clamp(1 + (p.st.tackle - 40) * .011, .75, 1.65);
 
@@ -33,7 +33,7 @@ function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, gas: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
-  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, extra: 0, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
+  G = { t: [team(0, k0, skill0, sq0), team(1, k1, skill1, sq1)], ball: null, owner: null, last: null, target: null, targetT: 0, ctrl: null, state: 'kick', st: 0, clock: MATCH, golden: false, move: 0, extra: 0, charge: -1, buf: '', bufT: 0, shot: 0, rocket: 0, bend: 0, swT: 0, slow: 1, stop: 0, shake: 0, net: [0, 0], excite: 0, fx: [], ev: [], trail: [], scorer: null, bx: 0, rec: { shots: [0, 0], saves: [0, 0], rockets: 0, slides: 0, passes: 0, first: -1, by: HOME.map(() => 0) } };
   G.all = [...G.t[0].p, ...G.t[1].p];
   kickoff(Math.random() < .5 ? 0 : 1);
   return G;
@@ -41,7 +41,7 @@ function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
 function kickoff(ti) {
   for (const t of G.t) t.p.forEach((p, n) => {
     const [x, y] = KICKOFF[n];
-    p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH / 2; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0;
+    p.x = t.ownX + t.dir * (x * PW + 12); p.y = CY + y * PH / 2; p.vx = p.vy = p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; p.act = ''; p.at = p.cool = p.wind = p.contact = p.hold = p.clean = 0; G.move = 0;
     if (n === SIDE - 1 && t.i === ti) { p.x = CX - t.dir * 9; p.y = CY; }
     if (n === SIDE - 1 && t.i !== ti) { p.x = CX - t.dir * 62; p.y = CY; }
   });
@@ -73,7 +73,7 @@ function passOption(p, ax, ay) {
   return best;
 }
 function pass(p, m, ax, ay, ahead) { // ahead: into space for a runner
-  release(p); const b = G.ball; ev('pass');
+  release(p); const b = G.ball; ev('pass', p.t.human ? G.move : 0);
   if (!m) { b.vx = ax * 270 / F.time; b.vy = ay * 270 / F.time; b.vz = 20; p.fx = ax; p.fy = ay; return; }
   let lx = 0, ly = 0; if (ahead) { const q = hyp(ax + p.t.dir * 1.2, ay) || 1; lx = (ax + p.t.dir * 1.2) / q * 62; ly = ay / q * 40; ev('ahead'); }
   const d0 = hyp(m.x + lx - b.x, m.y + ly - b.y), t = (ahead ? .12 : 0) + (.24 + d0 / 430) * F.time, tx = clamp(m.x + lx + m.vx * t * .7, L + 8, R - 8), ty = clamp(m.y + ly + m.vy * t * .7, T + 8, B - 8);
@@ -101,10 +101,11 @@ function shoot(p, ch, aimY, err) {
   G.excite = Math.min(1, G.excite + .3);
 }
 function take(p) {
-  const b = G.ball; p.met = G.target === p; const read = !p.gk && !G.owner && G.kick && G.kick !== p.t && G.kt < 1.6 && G.target && G.target.t !== p.t, won = read || p.act === 'slide'; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
+  const b = G.ball; p.met = G.target === p; const linked = G.kick === p.t && G.last !== p && !G.owner && !G.shot, read = !p.gk && !G.owner && G.kick && G.kick !== p.t && G.kt < 1.6 && G.target && G.target.t !== p.t, won = read || p.act === 'slide'; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
   const inp = p.t.inp; if (p === p.t.ctrl && inp && hyp(inp.x, inp.y) > .3 && hyp(b.vx, b.vy) > 90) { const m = hyp(inp.x, inp.y); p.fx = inp.x / m; p.fy = inp.y / m; p.spurt = .28; } // hold a direction as it arrives and your first touch goes there
   b.vx = b.vy = b.vz = 0; for (const q of G.all) { q.contact = 0; q.lunge = 0; }
   p.tx = p.t.dir; p.ty = 0; p.gx = 0; if (won) { p.act = ''; p.at = 0; p.spurt = .55; p.clean = .2; G.excite = Math.min(1, G.excite + .25); ev('steal', read); } // read the pass or dived into the scramble: away you go
+  G.move = linked ? Math.min(G.move + 1, 6) : 0; if (G.move > 1) G.excite = Math.min(1, G.excite + .06 * G.move); if (G.move > 2 && p.t.human) ev('ole', G.move);
   if (p.gk) p.hold = 0;
   else if (!p.t.human && p.met && hyp(p.t.goalX - p.x, CY - p.y) < 150 && Math.random() < p.t.wit * .7) p.wind = .05; // they can hit one first time too
   else if (!p.t.human && p.t.wit && Math.random() < p.t.wit * .4) { // sharp sides take their first touch away from trouble, the same one you have
