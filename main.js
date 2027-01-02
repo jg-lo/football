@@ -361,7 +361,7 @@ function hud() {
   const h = M && M.duo ? (duo.wins[0] + duo.wins[1] || G.demo ? '' : INPUTS.map((_, i) => 'P' + (i + 1) + ': ' + duoKeys(i).slice(1, 3).map(([k, w]) => k + ' ' + w.toLowerCase()).join(', ')).join('      ')) : tut > 2 ? '' : mine ? 'Tap J to pass, hold it to pass into space.  Hold K to shoot.' : 'J switch player.  K slide tackle.'; if ($('hint').textContent !== h) $('hint').textContent = h;
 }
 function playTune() { bandSize = mode === 'club' && club ? Math.min(club.div, 4) : 4; musicLevel(mode === 'play' || mode === 'pause' ? 0 : .9); } // matches belong to the crowd; the club's band grows with each league
-const STEP = 1 / 120, TURBO = 1.25; let turbo = store.get('pf-turbo', 0);
+const STEP = 1 / 120;
 function frame(ms) {
   requestAnimationFrame(frame); const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - prev || 0)); prev = now;
   if (mode === 'play' || mode === 'home') {
@@ -369,7 +369,7 @@ function frame(ms) {
     if (G.wait && !rp && G.state === 'goal' && G.st < .2) { if (tape.length > 40) { rp = { tape, i: 0, trail: [] }; $('big').textContent = ''; bigT = 0; } else G.wait = false; }
     if (rp) { const going = playReplay(dt, now); clearHits(); if (going) return; }
     if (!$('intro').hidden && (hold <= .02 || (hold < 1.6 && anyHit()))) { $('intro').hidden = true; hold = 0; }
-    if (hold > 0) { hold -= dt; clearHits(); } else acc += dt * (turbo ? TURBO : 1);
+    if (hold > 0) { hold -= dt; clearHits(); } else acc += dt;
     while (acc >= STEP) { acc -= STEP; for (const p of G.all) { p.ox = p.x; p.oy = p.y; } G.ball.ox = G.ball.x; G.ball.oy = G.ball.y; tick(STEP, inp, inp2); film(); clearHits(); if (G.ev.length) { const g = G; events(); if (g !== G || (mode !== 'play' && mode !== 'home')) { acc = 0; break; } } }
     if (mode === 'play') hud();
     camStep(dt);
@@ -409,8 +409,6 @@ radio($('levels'), LEVELS.map(name => ({ name })), () => level, i => { level = i
 $('pause').onclick = () => pauseGame(true);
 const soundLabel = () => { for (const i of ['mute', 'muteHome']) $(i).textContent = muted ? 'Sound off' : 'Sound on'; for (const i of ['music', 'musicHome']) $(i).textContent = tunes ? 'Music on' : 'Music off'; };
 function toggleMute() { setMute(!muted); soundLabel(); }
-const turboLabel = () => { for (const i of ['turbo', 'turboHome']) { $(i).textContent = turbo ? 'Turbo on' : 'Turbo off'; $(i).classList.toggle('lit', !!turbo); } };
-$('turbo').onclick = $('turboHome').onclick = () => { turbo = turbo ? 0 : 1; store.set('pf-turbo', turbo); turboLabel(); }; turboLabel();
 $('mute').onclick = $('muteHome').onclick = toggleMute; $('music').onclick = $('musicHome').onclick = () => { setMusic(!tunes); soundLabel(); }; soundLabel();
 document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('.buy,.tr')) SFX.ui(); });
 

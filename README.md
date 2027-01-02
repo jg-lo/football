@@ -22,8 +22,6 @@ For **2 players** on one computer, pick it on the menu. The first gamepad you pl
 
 While you charge a shot, the target in the goal shows where it is going: move up or down to aim. Let go in the white band for a screamer, then steer to bend it. The band shrinks from far out, or with a defender on you.
 
-**Turbo**, on the menu and in Pause, runs the whole match a quarter faster.
-
 Menus work with the arrow keys and Enter, or a gamepad.
 
 The club saves by itself in your browser after every match and purchase, with a backup copy. To move it to another device, open **Your save** on the menu and copy the save code.
