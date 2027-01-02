@@ -29,7 +29,7 @@ let G = null;
 
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
-    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
+    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, hit: 9, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, shaped: 0, sliding: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
@@ -101,11 +101,12 @@ function shoot(p, ch, aimY, err) {
   G.excite = Math.min(1, G.excite + .3);
 }
 function take(p) {
-  const b = G.ball, read = !p.gk && !G.owner && G.kick && G.kick !== p.t && G.kt < 1.6 && G.target && G.target.t !== p.t, won = read || p.act === 'slide'; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
+  const b = G.ball; p.met = G.target === p; const read = !p.gk && !G.owner && G.kick && G.kick !== p.t && G.kt < 1.6 && G.target && G.target.t !== p.t, won = read || p.act === 'slide'; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
   const inp = p.t.inp; if (p === p.t.ctrl && inp && hyp(inp.x, inp.y) > .3 && hyp(b.vx, b.vy) > 90) { const m = hyp(inp.x, inp.y); p.fx = inp.x / m; p.fy = inp.y / m; p.spurt = .28; } // hold a direction as it arrives and your first touch goes there
   b.vx = b.vy = b.vz = 0; for (const q of G.all) { q.contact = 0; q.lunge = 0; }
   p.tx = p.t.dir; p.ty = 0; p.gx = 0; if (won) { p.act = ''; p.at = 0; p.spurt = .55; p.clean = .2; G.excite = Math.min(1, G.excite + .25); ev('steal', read); } // read the pass or dived into the scramble: away you go
   if (p.gk) p.hold = 0;
+  else if (!p.t.human && p.met && hyp(p.t.goalX - p.x, CY - p.y) < 150 && Math.random() < p.t.wit * .7) p.wind = .05; // they can hit one first time too
   else if (!p.t.human && p.t.wit && Math.random() < p.t.wit * .4) { // sharp sides take their first touch away from trouble, the same one you have
     const o = G.t[1 - p.t.i].p.filter(q => q.act !== 'down').sort((a, c) => dist(a, p) - dist(c, p))[0], d = dist(o, p) || 1; if (d < 60) { const x = (p.x - o.x) / d + p.t.dir * .7, y = (p.y - o.y) / d + (Math.abs(p.y - CY) > PH * .38 ? -Math.sign(p.y - CY) * .8 : 0), m = hyp(x, y) || 1; p.tx = x / m; p.ty = y / m; p.spurt = .28; p.think = .16; }
   }
@@ -151,10 +152,12 @@ function control(p, inp, dt) {
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
   else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
   else { t.settle = 0; p.wx = ix * sp; p.wy = iy * sp; }
+  t.hit = inp.shootHit ? 0 : t.hit + dt;
   if (inp.passHit || inp.shootHit) { t.buf = inp.passHit ? 'pass' : 'shoot'; t.bufT = .3; }
   if (has) {
     if (t.buf === 'pass') { t.buf = ''; if (inp.pass && p.hold > .06) t.pc = 0; else { pass(p, passOption(p, ax, ay), ax, ay); return; } }
     if (t.pc >= 0) { t.pc += dt; if (!inp.pass || t.pc > .2) { pass(p, passOption(p, ax, ay), ax, ay, inp.pass); return; } }
+    if (t.buf === 'shoot' && p.met && p.clean < .05 && t.hit < .35 && hyp(t.goalX - p.x, CY - p.y) < 210) { t.buf = ''; t.band = [.68, .9]; fire(p, t.hit < .2 ? .8 : .6, ax, ay, iy); return; } // pressed as the pass arrived: struck first time, and good timing makes it a screamer
     if (t.buf === 'shoot') { t.buf = ''; t.charge = p.clean > .12 ? 0 : .3; t.band = bandOf(p); if (!inp.shoot) { fire(p, .5, ax, ay, iy); return; } }
     if (t.charge >= 0) { t.charge += dt / CHARGE; if (!inp.shoot || t.charge > 1.12) fire(p, t.charge, ax, ay, iy); }
     else if (p.gk && p.hold > 3) pass(p, bestPass(p), p.t.dir, 0);
