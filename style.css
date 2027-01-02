@@ -59,7 +59,7 @@ h1{font-size:clamp(76px,11vw,150px);line-height:.72;padding-bottom:.12em;text-sh
 h1 span{display:block}
 #modes{display:grid;gap:7px;width:min(330px,100%);margin-top:22px}
 #modes button{text-align:left;font-size:26px}#modes .go{font-size:32px}#modes .on{background:var(--chalk);color:var(--plum)}
-.snd{display:flex;gap:7px;margin-top:12px}.snd button{font-size:19px;padding:4px 12px 7px}
+.lit{background:var(--gold);color:var(--plum)}.snd{display:flex;gap:7px;margin-top:12px}.snd button{font-size:19px;padding:4px 12px 7px}
 .pane{padding:clamp(14px,2.4vw,26px)}h3{font-size:44px;line-height:1}.pane p{margin-top:8px}
 #teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
 #teams button{padding:8px 0 7px;background:var(--turf);color:#0d2b12;font-size:22px;display:grid;justify-items:center}
