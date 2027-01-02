@@ -18,6 +18,7 @@ const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
 const TWO = () => G.t[1].human; // two people are already two good defences, so the help for defenders is lighter
+const effort = t => { const a = G.owner ? G.owner.t : G.target && G.target.t; return !a ? 1 : a === t ? (TWO() ? .99 : .95) : TWO() ? 1 : 1.03; };
 const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? (TWO() ? .96 : DRAG) : 1;
 function bandOf(p) { // the white band shrinks from far out, and with someone breathing down your neck
   const [lo, hi] = sweet(p), gd = hyp(p.t.goalX - p.x, CY - p.y), near = Math.min(...G.t[1 - p.t.i].p.map(o => o.gk || o.act === 'down' ? 99 : dist(o, p)));
@@ -147,7 +148,7 @@ function control(p, inp, dt) {
   const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
   const ax = m > .2 ? ix / hyp(ix, iy) : p.fx, ay = m > .2 ? iy / hyp(ix, iy) : p.fy;
   if (p.spurt > 0) p.spurt -= dt;
-  const sp = RUN * (has ? .93 * crowded(p) : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
+  const sp = RUN * (has ? .93 * crowded(p) : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run * (has ? 1 : effort(t)));
   if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, RUN); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
   else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
@@ -244,7 +245,7 @@ function keeper(p, dt) {
   go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22) + lean, -30, 30), 92);
 }
 function think(t, dt) {
-  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = t.human ? 1 : .84 + Math.max(t.skill, t.wit) * .16;
+  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = (t.human ? 1 : .84 + Math.max(t.skill, t.wit) * .16) * effort(t);
   const free = t.p.filter(p => !p.gk && p !== t.ctrl && !busy(p));
   let chase = null, m = 1e9;
   // The other side has just kicked it: nobody moves for the ball until they have had time to see the pass,
