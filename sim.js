@@ -9,7 +9,7 @@ const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 120, GRAV = 420, FRIC = 1.05;
-const STRETCH = 5; // how much further a defender reaches to cut out a pass
+const HOLD = .45, STRETCH = 5, KEEP_R = .6, REACH = 1; // keepers
 const FRONT = 1.4, DRAG = .83; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
@@ -406,14 +406,14 @@ function ballTick(dt, live) {
   for (const p of G.all) {
     if (p.cool > 0 || p.act === 'down' || p.act === 'rise') continue; const d = dist(p, b);
     if (p.gk) {
-      if (d < (p.act === 'dive' ? 13 : 11) && b.z < 25) {
+      if (d < (p.act === 'dive' ? 13 : 11) + REACH && b.z < 25) {
         if (!G.shot || sp < 150) { take(p); return; }
         if (p.beat === G.shotId) continue;
         const sk = p.t.human ? p.t.gkSkill : p.t.skill;
-        if (Math.random() > (G.rocket ? .46 : .84) + sk * (G.rocket ? .3 : .13)) { p.beat = G.shotId; continue; }
+        if (Math.random() > (G.rocket ? KEEP_R : .84) + sk * (G.rocket ? .3 : .13)) { p.beat = G.shotId; continue; }
         G.rec.saves[p.t.i]++; G.excite = Math.min(1, G.excite + .4);
-        if (sp < 300 && !G.rocket) { p.act = ''; p.at = 0; take(p); ev('save'); return; }
-        b.vx = p.t.dir * rand(150, 70); b.vy = (Math.sign(b.y - CY) || 1) * rand(190, 90); b.vz = 60; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .5; G.shake = 3; G.stop = .04; ev('save'); puff(b.x, b.y, 8, ['#fff8ea']); return;
+        if (G.rocket ? Math.random() < HOLD : sp < 380) { p.act = ''; p.at = 0; take(p); ev('save'); return; }
+        b.vx = p.t.dir * rand(130, 50); b.vy = (Math.sign(b.y - CY) || 1) * rand(330, 220); b.vz = 70; /* pushed wide, not back out to the striker */ G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .3; if (p.act === 'dive') p.at = Math.min(p.at, .1); G.shake = 3; G.stop = .04; ev('save'); puff(b.x, b.y, 8, ['#fff8ea']); return; // and he is up again quickly
       }
       continue;
     }

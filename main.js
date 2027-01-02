@@ -228,7 +228,7 @@ function shiftForm(gd) {
 }
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
-  G.t[0].gkSkill = [.95, .7, .45][run.level];
+  G.t[0].gkSkill = [.95, .75, .6][run.level];
   sharpen([0, .35, .85][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
 }
 let M = null; // the match on screen: { a, b, title, small, club }
@@ -315,7 +315,7 @@ if (!(Array.isArray(duo.pick) && TB[duo.pick[0]] && TB[duo.pick[1]]) || clash(..
 const onPad = i => padList().length > 1 - i; // the first gamepad is player 2's
 const duoKeys = i => onPad(i) ? [['Stick', 'Move'], ['A', 'Pass or switch'], ['B', 'Shoot or tackle']] : i ? [['Arrows', 'Move'], ['K', 'Pass or switch'], ['L', 'Shoot or tackle']] : [['WASD', 'Move'], ['F', 'Pass or switch'], ['G', 'Shoot or tackle']];
 function startDuo() {
-  const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .65;
+  const [a, b] = duo.pick; begin({ a, b, duo: true, title: 'Two players', small: '' }, .55, .55); for (const t of G.t) t.gkSkill = .35;
 }
 function duoResult(a, b, stat) {
   const w = a > b ? 0 : 1; duo.wins[w]++; SFX.cup();
