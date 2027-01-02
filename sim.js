@@ -82,7 +82,7 @@ function pass(p, m, ax, ay, ahead) { // ahead: into space for a runner
   else { const v = Math.min(F.cap, d * FRIC / (1 - Math.exp(-FRIC * t))) * (1 + Math.max(0, p.st.skill - 40) * .003), e = Math.max(0, 40 - p.st.skill) * .005, a = Math.atan2(dy, dx) + rand(e, -e); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; }
   if (ahead) G.spot = { x: tx, y: ty };
   G.target = m; G.targetT = ahead ? 1.7 : 1.3;
-  if (p.t.human) setCtrl(m);
+  if (p.t.human) { setCtrl(m); if (!p.gk) { p.burst = 1.4; p.think = 0; p.gx = 0; } } // and he goes, looking for it back
 }
 function shoot(p, ch, aimY, err) {
   const b = G.ball, t = p.t, [lo, hi] = t.human && t.band || bandOf(p), perfect = ch >= lo && ch <= hi, pw = 1 + (p.st.shot - 40) * .002;
@@ -300,7 +300,7 @@ function think(t, dt) {
       p.think -= dt; if (p.burst > 0) p.burst -= dt;
       if (p.think <= 0 || !p.gx) {
         p.think = rand(.5, .3); let bs = -99;
-        const hx = p.burst > 0 ? clamp((p.x - t.ownX) * t.dir / PW + .2, .14, .9) : clamp(h[0] + (bu - .4) * .75 + .1, .14, .9), hy = h[1] * .85 + bv * .12;
+        const hx = p.burst > 0 ? clamp((p.x - t.ownX) * t.dir / PW + .24, .14, .9) : clamp(h[0] + (bu - .4) * .75 + .1, .14, .9), hy = h[1] * .85 + bv * .12;
         for (let i = 0; i < 7; i++) {
           const cx = clamp(t.ownX + t.dir * (hx * PW + rand(55, -55)), L + 22, R - 22), cy = clamp(CY + hy * PH / 2 + rand(50, -50), T + 18, B - 18), c = { x: cx, y: cy };
           const s = Math.min(...opp.map(o => dist(o, c)), 55) / 30 + Math.min(lane(b, c, opp), 24) / 20 - hyp(cx - p.x, cy - p.y) / 130 - (dist(c, b) < 55 ? 1.5 : 0);
@@ -315,7 +315,7 @@ function think(t, dt) {
         if (k) { taken.add(k); const gx = t.ownX - k.x, gy = CY - k.y, d = hyp(gx, gy) || 1, w = .4; x = x * (1 - w) + (k.x + gx / d * 24) * w; y = y * (1 - w) + (k.y + gy / d * 24) * w; }
       }
     }
-    const d = hyp(x - p.x, y - p.y); go(p, x, y, (d > 70 ? 116 : 84) * spd * paceOf(p));
+    const d = hyp(x - p.x, y - p.y); go(p, x, y, (us && p.burst > 0 && d > 12 ? RUN * 1.08 : d > 70 ? 116 : 84) * spd * paceOf(p));
   }
   const k = t.p[0]; if (!busy(k)) { if (own === k && !(t.human)) onBall(k, dt); else if (own !== k) keeper(k, dt); }
 }
