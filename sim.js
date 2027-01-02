@@ -9,11 +9,14 @@ const SIDE = HOME.length; // players on the pitch for each team
 const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle in your own half; the last one kicks off, or waits outside the circle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 120, GRAV = 420, FRIC = 1.05;
+const FRONT = 1.4, DRAG = .83; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 
 // Player stats run 1 to 99. These values play exactly like the plain cup mode.
 const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
+const TWO = () => G.t[1].human; // two people are already two good defences, so the help for defenders is lighter
+const crowded = p => G.t[1 - p.t.i].p.some(o => !o.gk && !busy(o) && dist(o, p) < 15) ? (TWO() ? .96 : DRAG) : 1;
 function bandOf(p) { // the white band shrinks from far out, and with someone breathing down your neck
   const [lo, hi] = sweet(p), gd = hyp(p.t.goalX - p.x, CY - p.y), near = Math.min(...G.t[1 - p.t.i].p.map(o => o.gk || o.act === 'down' ? 99 : dist(o, p)));
   const k = clamp(1 - .35 * clamp((42 - near) / 26, 0, 1) - .55 * clamp((gd - 95) / 120, 0, 1), .25, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
@@ -142,7 +145,7 @@ function control(p, inp, dt) {
   const m = hyp(inp.x, inp.y), ix = m > .2 ? inp.x / Math.max(1, m) : 0, iy = m > .2 ? inp.y / Math.max(1, m) : 0, has = G.owner === p, b = G.ball;
   const ax = m > .2 ? ix / hyp(ix, iy) : p.fx, ay = m > .2 ? iy / hyp(ix, iy) : p.fy;
   if (p.spurt > 0) p.spurt -= dt;
-  const sp = RUN * (has ? .93 : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
+  const sp = RUN * (has ? .93 * crowded(p) : 1) * (p.spurt > 0 ? 1.2 : 1) * (t.charge >= 0 ? .72 : 1) * (p.gk ? .7 : paceOf(p) * F.run);
   if (G.target === p && G.targetT > .15) { const q = collect(p); go(p, q.x, q.y, RUN); if (G.spot || dist(p, b) > 70 || m < .2) {} else if (m > .2) { p.wx = p.wx * .75 + ix * sp * .25; p.wy = p.wy * .75 + iy * sp * .25; } }
   else if (!has && m < .2 && !G.owner && G.last && G.last.t === p.t && dist(p, b) < 60) { const q = meet(p); go(p, q.x, q.y, RUN); }
   else if (!has && t.settle > 0 && hyp(inp.x - t.sx, inp.y - t.sy) < .35) t.settle -= dt;
@@ -214,7 +217,7 @@ function onBall(p, dt) {
       if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
     }
   }
-  const sp = RUN * .93 * (.84 + Math.max(sk, wit) * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
+  const sp = RUN * .93 * crowded(p) * (.84 + Math.max(sk, wit) * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
@@ -379,8 +382,8 @@ function ballTick(dt, live) {
         knock(o, p.vx * .5, p.vy * .5); G.shake = 3; G.stop = .04; ev('tackle'); puff(b.x, b.y, 10, ['#68c65a', '#fff8ea', '#7a5a3a'], 60, 80); for (const t of G.t) autoSwitch(t, 14); return;
       }
       if (!busy(p) && p.cool <= 0 && d < (p.gk ? 11 : 9)) {
-        const back = ((p.x - o.x) * o.fx + (p.y - o.y) * o.fy) / (dist(p, o) || 1) < .1; // your body is in the way
-        p.contact += dt * (back ? .4 : 1) ; const need = p.gk ? .06 : p === p.t.ctrl ? .22 : p.t.human ? .34 : .28 - p.t.skill * .14;
+        const facing = ((p.x - o.x) * o.fx + (p.y - o.y) * o.fy) / (dist(p, o) || 1); // get in front of him and you win it quickly, reach in from behind and his body is in the way
+        p.contact += dt * (facing < .1 ? .4 : facing > .6 ? FRONT : 1); const need = p.gk ? .06 : p === p.t.ctrl ? .22 : p.t.human ? .34 : .28 - p.t.skill * .14;
         if (p.contact > need * holdOf(o) / biteOf(p) && o.clean > (p.gk ? .25 : .45)) { o.cool = .5; o.act = 'rise'; o.at = .22; calm(); ev('tackle'); puff(b.x, b.y, 5, ['#68c65a', '#7a5a3a']); take(p); return; }
       } else p.contact = Math.max(0, p.contact - dt * 2);
     }
