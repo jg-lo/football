@@ -130,7 +130,7 @@ function draw(time) {
   if (G.state !== 'goal' && G.state !== 'end') for (const { ctrl: c, charge } of G.t) if (c) {
     const x = snap(c.rx), y = snap(c.ry) - 27 + (Math.sin(time * 7) > 0 ? 1 : 0);
     if (charge >= 0) {
-      const w = 26, u = Math.min(1, charge / 1.12), [lo, hi] = sweet(c), a = lo / 1.12, z = hi / 1.12, hot = charge >= lo && charge <= hi;
+      const w = 26, u = Math.min(1, charge / 1.12), [lo, hi] = (c.t.band || sweet(c)), a = lo / 1.12, z = hi / 1.12, hot = charge >= lo && charge <= hi;
       cx.fillStyle = INK; cx.fillRect(x - 14, y - 1, w + 2, 6); cx.fillStyle = '#6b4a80'; cx.fillRect(x - 13, y, w, 4); cx.fillStyle = '#fff'; cx.fillRect(x - 13 + Math.round(a * w), y, Math.round((z - a) * w), 4);
       cx.fillStyle = hot ? '#ffd02e' : '#ff4d4d'; cx.fillRect(x - 13, y + 1, Math.round(u * w), 2);
     } else if (M && M.duo) duoTag(c, y); else { cx.fillStyle = INK; cx.fillRect(x - 4, y - 1, 9, 3); cx.fillRect(x - 3, y + 2, 7, 1); cx.fillRect(x - 2, y + 3, 5, 1); cx.fillRect(x - 1, y + 4, 3, 1); cx.fillStyle = mark(c.t); cx.fillRect(x - 3, y, 7, 1); cx.fillRect(x - 2, y + 1, 5, 1); cx.fillRect(x - 1, y + 2, 3, 1); cx.fillRect(x, y + 3, 1, 1); }

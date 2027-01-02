@@ -11,6 +11,10 @@ const SWEET = [.68, .9], CHARGE = .7, MATCH = 90;
 // Player stats run 1 to 99. These values play exactly like the plain cup mode.
 const NEUTRAL = { pace: 30, shot: 40, skill: 40, tackle: 40 };
 const paceOf = p => 1 + (p.st.pace - 30) * .0016, sweet = p => [clamp(SWEET[0] - (p.st.shot - 40) * .0022, .54, .74), SWEET[1]];
+function bandOf(p) { // the white band shrinks from far out, and with someone breathing down your neck
+  const [lo, hi] = sweet(p), gd = hyp(p.t.goalX - p.x, CY - p.y), near = Math.min(...G.t[1 - p.t.i].p.map(o => o.gk || o.act === 'down' ? 99 : dist(o, p)));
+  const k = clamp(1 - .35 * clamp((42 - near) / 26, 0, 1) - .55 * clamp((gd - 95) / 120, 0, 1), .25, 1); return [.8 - (.8 - lo) * k, .8 + (hi - .8) * k];
+}
 const holdOf = p => clamp(1 + (p.st.skill - 40) * .013, .7, 1.8), biteOf = p => clamp(1 + (p.st.tackle - 40) * .011, .75, 1.65);
 
 const blankInput = () => ({ x: 0, y: 0, sprint: false, pass: false, shoot: false, passHit: false, shootHit: false, shootUp: false });
@@ -18,7 +22,7 @@ let G = null;
 
 function newMatch(k0, k1, skill0, skill1, human, sq0, sq1) {
   const team = (i, kit, skill, sq) => {
-    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110 };
+    const t = { i, dir: i ? -1 : 1, kit, skill, score: 0, human: human === 2 || !!human && !i, ctrl: null, charge: -1, pc: -1, buf: '', bufT: 0, swT: 0, settle: 0, goalX: i ? L : R, ownX: i ? R : L, gkSkill: .5, read: 0, wit: 0, lean: 0, range: 110, band: null };
     t.p = HOME.map((h, n) => ({ t, n, gk: !n, st: (sq && sq[n].st) || NEUTRAL, name: (sq && sq[n].name) || '', look: (sq && sq[n].look) || newLook(n ? kit : GK[i]), x: 0, y: 0, vx: 0, vy: 0, fx: t.dir, fy: 0, wx: 0, wy: 0, step: rand(4), act: '', at: 0, cool: 0, stam: 1, think: rand(.3), contact: 0, tx: 0, ty: 0, wind: 0, lunge: 0, re: 0, spurt: 0, hold: 0, seen: 0, clean: 0 }));
     return t;
   };
@@ -74,7 +78,7 @@ function pass(p, m, ax, ay, ahead) { // ahead: into space for a runner
   if (p.t.human) setCtrl(m);
 }
 function shoot(p, ch, aimY, err) {
-  const b = G.ball, t = p.t, [lo, hi] = sweet(p), perfect = ch >= lo && ch <= hi, pw = 1 + (p.st.shot - 40) * .002;
+  const b = G.ball, t = p.t, [lo, hi] = t.human && t.band || bandOf(p), perfect = ch >= lo && ch <= hi, pw = 1 + (p.st.shot - 40) * .002;
   release(p); G.shot = 1; G.rocket = perfect ? 1 : 0; G.shotId = Math.random();
   for (const q of G.all) q.seen = 0;
   const v = (perfect ? 500 : 265 + Math.min(ch, 1) * 160) * pw * F.shot;
@@ -141,7 +145,7 @@ function control(p, inp, dt) {
   if (has) {
     if (t.buf === 'pass') { t.buf = ''; if (inp.pass && p.hold > .06) t.pc = 0; else { pass(p, passOption(p, ax, ay), ax, ay); return; } }
     if (t.pc >= 0) { t.pc += dt; if (!inp.pass || t.pc > .2) { pass(p, passOption(p, ax, ay), ax, ay, inp.pass); return; } }
-    if (t.buf === 'shoot') { t.buf = ''; t.charge = p.clean > .12 ? 0 : .3; if (!inp.shoot) { fire(p, .5, ax, ay, iy); return; } }
+    if (t.buf === 'shoot') { t.buf = ''; t.charge = p.clean > .12 ? 0 : .3; t.band = bandOf(p); if (!inp.shoot) { fire(p, .5, ax, ay, iy); return; } }
     if (t.charge >= 0) { t.charge += dt / CHARGE; if (!inp.shoot || t.charge > 1.12) fire(p, t.charge, ax, ay, iy); }
     else if (p.gk && p.hold > 3) pass(p, bestPass(p), p.t.dir, 0);
   } else {
@@ -181,7 +185,7 @@ function bestPass(p) {
 function onBall(p, dt) {
   const t = p.t, opp = G.t[1 - t.i].p, sk = t.skill, wit = t.wit, gd = hyp(t.goalX - p.x, CY - p.y), near = Math.min(...opp.filter(o => o.act !== 'down').map(o => dist(o, p)), 200);
   if (p.gk) { p.wx = p.wy = 0; p.fx = t.dir; p.fy = 0; if (p.hold > .9 - wit * .4) pass(p, bestPass(p), t.dir, 0); return; }
-  if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)), [lo, hi] = sweet(p), clear = (hi - lo) / .22; shoot(p, Math.random() < sk * .5 + wit * .3 * Math.min(1, clear) ? .8 : rand(.62, .3), side * GH * rand(.88, .5 + sk * .15 + wit * .15), .15 - sk * .1); } return; }
+  if (p.wind > 0) { p.wind -= dt; p.wx *= .9; p.wy *= .9; if (p.wind <= 0) { const k = opp[0], side = k.y > CY + 3 ? -1 : k.y < CY - 3 ? 1 : Math.sign(rand(1, -1)), [lo, hi] = bandOf(p), clear = (hi - lo) / .22; shoot(p, Math.random() < sk * .5 + wit * .3 * Math.min(1, clear) ? .8 : rand(.62, .3), side * GH * rand(.88, .5 + sk * .15 + wit * .15), .15 - sk * .1); } return; }
   p.think -= dt;
   // a sliding boot coming in: the sharper sides see it and hop the other way, a beat late
   const boot = wit && opp.find(o => o.act === 'slide' && !o.hit && dist(o, p) < 46 && (p.x - o.x) * o.fx + (p.y - o.y) * o.fy > 0);
