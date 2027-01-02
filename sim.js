@@ -10,7 +10,7 @@ const KICKOFF = [[.02, 0], [.27, .5], [.27, -.5], [.39, 0]]; // a level triangle
 const PARTY = 1.05, RESTART = .3; // seconds from goal to kick-off, and before play
 const RUN = 132, GRAV = 420, FRIC = 1.05;
 const legs = () => G.golden ? Math.max(.3, 1 - G.extra / 35) : 1; // in a golden goal the keepers tire, both of them, so it always gets settled
-const HOLD = .3, STRETCH = 2, KEEP_R = .36, KEEP_FAR = .7; // keepers
+const HOLD = .3, STRETCH = 3, KEEP_R = .36, KEEP_FAR = .7; // keepers
 const FRONT = 1, DRAG = .97; // a tackle from the front, and how much a man on your shoulder slows you
 const SWEET = [.68, .9], CHARGE = .62, MATCH = 90;
 
@@ -101,16 +101,16 @@ function shoot(p, ch, aimY, err) {
   G.excite = Math.min(1, G.excite + .3);
 }
 function take(p) {
-  const b = G.ball; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
+  const b = G.ball, read = !p.gk && !G.owner && G.kick && G.kick !== p.t && G.kt < 1.6 && G.target && G.target.t !== p.t, won = read || p.act === 'slide'; if (G.target === p && p.t.human) G.rec.passes++; G.owner = p; G.last = p; G.target = null; G.shot = 0; G.rocket = 0; G.bend = 0; p.contact = 0; p.wind = 0; p.think = rand(.3, .12) + (1 - p.t.skill) * .22;
   const inp = p.t.inp; if (p === p.t.ctrl && inp && hyp(inp.x, inp.y) > .3 && hyp(b.vx, b.vy) > 90) { const m = hyp(inp.x, inp.y); p.fx = inp.x / m; p.fy = inp.y / m; p.spurt = .28; } // hold a direction as it arrives and your first touch goes there
   b.vx = b.vy = b.vz = 0; for (const q of G.all) { q.contact = 0; q.lunge = 0; }
-  p.tx = p.t.dir; p.ty = 0; p.gx = 0;
+  p.tx = p.t.dir; p.ty = 0; p.gx = 0; if (won) { p.act = ''; p.at = 0; p.spurt = .55; p.clean = .2; G.excite = Math.min(1, G.excite + .25); ev('steal', read); } // read the pass or dived into the scramble: away you go
   if (p.gk) p.hold = 0;
   else if (!p.t.human && p.t.wit && Math.random() < p.t.wit) { // sharp sides take their first touch away from trouble, the same one you have
     const o = G.t[1 - p.t.i].p.filter(q => q.act !== 'down').sort((a, c) => dist(a, p) - dist(c, p))[0], d = dist(o, p) || 1; if (d < 60) { const x = (p.x - o.x) / d + p.t.dir * .7, y = (p.y - o.y) / d + (Math.abs(p.y - CY) > PH * .38 ? -Math.sign(p.y - CY) * .8 : 0), m = hyp(x, y) || 1; p.tx = x / m; p.ty = y / m; p.spurt = .28; p.think = .16; }
   }
   if (p.t.human) setCtrl(p); autoSwitch(G.t[1 - p.t.i], 24);
-  ev('trap');
+  if (!won) ev('trap');
 }
 function slide(p, lx, ly) {
   if (p.act && p.act !== 'kick') return;
@@ -411,14 +411,14 @@ function ballTick(dt, live) {
       }
       continue;
     }
-    if (p.act === 'slide') { if (d < 12 && b.z < 10 && !p.hit) { p.hit = 1; b.vx = p.fx * 190; b.vy = p.fy * 190; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .05; ev('pass'); } continue; }
+    if (p.act === 'slide') { if (d < 15 && b.z < 14 && !p.hit) { p.hit = 1; if (!G.shot) { take(p); puff(b.x, b.y, 8, ['#68c65a', '#fff8ea'], 40, 60); return; } b.vx = p.fx * 190; b.vy = p.fy * 190; G.shot = 0; G.rocket = 0; G.bend = 0; G.last = p; p.cool = .05; ev('pass'); } continue; }
     const mine = G.target === p, reach = (mine ? 13 : p === p.t.ctrl ? 11 : 8) + (!mine && p === p.t.ctrl && G.kick && G.kick !== p.t ? STRETCH : 0); // reading a pass and getting a foot to it pays
     if (d < reach && b.z < 16) {
       if (G.shot && sp > 215 && G.last !== p) { // block
         if (G.rocket) { knock(p, b.vx * .3, b.vy * .3); b.vx *= .65; b.vy *= .65; G.shake = 4; ev('tackle'); p.cool = 1; continue; }
         const a = Math.atan2(b.y - p.y, b.x - p.x) + rand(.6, -.6); b.vx = Math.cos(a) * sp * .4; b.vy = Math.sin(a) * sp * .4; b.vz = 50; G.shot = 0; G.bend = 0; G.last = p; p.cool = .15; ev('wall', .7); return;
       }
-      if (!mine && sp > 215 && G.last && G.last.t !== p.t) { // a stretching foot only gets a touch on a fast pass
+      if (!mine && sp > (p === p.t.ctrl ? 280 : 215) && G.last && G.last.t !== p.t) { // a stretching foot only gets a touch on a fast pass
         if (d > reach * .8) continue; const a = Math.atan2(b.vy, b.vx) + rand(1, -1); b.vx = Math.cos(a) * sp * .38; b.vy = Math.sin(a) * sp * .38; b.vz = 26; G.last = p; G.target = null; p.cool = .3; ev('trap'); puff(b.x, b.y, 4, ['#68c65a', '#fff8ea'], 30, 40); return;
       }
       take(p); return;

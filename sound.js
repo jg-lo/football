@@ -41,6 +41,7 @@ const SFX = {
   rocket() {
     if (LIFT > .75) { tone(80, 28, .5, .9, 'sine'); hiss(5200, .07, .7); hiss(320, .9, .8, .05); }
     tone(320, 45, .24, .6, 'triangle'); tone(900, 120, .3, .1, 'sawtooth'); hiss(1200, .25, .6); },
+  steal() { tone(180, 70, .08, .4, 'triangle'); hiss(1600, .06, .35); tone(440, 660, .07, .12, 'triangle', .03); tone(660, 990, .1, .12, 'triangle', .09); },
   trap() { tone(150, 90, .05, .2, 'triangle'); },
   wall(p) { tone(110, 50, .12, .3 * p, 'triangle'); hiss(500, .1, .5 * p); },
   post() { tone(880, 860, .5, .2, 'triangle'); tone(1330, 1300, .35, .12, 'sine'); },

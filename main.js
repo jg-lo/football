@@ -228,8 +228,8 @@ function shiftForm(gd) {
 }
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
-  G.t[0].gkSkill = [.95, .75, .5][run.level];
-  sharpen([0, .35, .85][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
+  G.t[0].gkSkill = [.95, .75, .4][run.level];
+  sharpen([.2, .45, .95][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }
@@ -347,6 +347,7 @@ function events() {
     else if (n === 'save') { SFX.save(); SFX.ooh(); call('SAVED!', '#8ff0ff'); }
     else if (n === 'post') { SFX.post(); SFX.ooh(); call('OFF THE POST!'); }
     else if (n === 'tackle') { SFX.tackle(); if (G.rocket) call('OOF!'); else if (G.last.t.human) call('WON IT!', '#b6f08f'); }
+    else if (n === 'steal') { SFX.steal(); if (G.last.t.human) { ringAt(G.ball.x, G.ball.y, '#b6f08f', 40, .35); call(a ? 'READ IT!' : 'WON IT!', '#b6f08f'); } }
     else if (n === 'switch') SFX.trap(); else if (SFX[n]) SFX[n](a);
   }
   G.ev.length = 0;
