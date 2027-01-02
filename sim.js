@@ -225,7 +225,7 @@ function keeper(p, dt) {
   }
   const inBox = dist(b, { x: t.ownX, y: CY }) < 78;
   if (!own && inBox && hyp(b.vx, b.vy) < 230) { const q = meet(p, 110), rival = Math.min(...G.t[1 - t.i].p.map(o => meet(o).t)); if (q.t < rival + .1) { go(p, q.x, q.y, 118); return; } }
-  if (own && own.t !== t && dist(own, { x: t.ownX, y: CY }) < 58) { go(p, b.x, b.y, 88 + sk * 25); return; }
+  if (own && own.t !== t && dist(own, { x: t.ownX, y: CY }) < 58 + (wit && lane(b, { x: t.ownX, y: CY }, t.p.slice(1)) > 14 ? wit * 25 : 0)) { go(p, b.x, b.y, 88 + sk * 25); return; }
   let off = 9 + clamp(bx * .07, 0, 20), lean = 0;
   if (!t.human && own && own.t !== t) { if (bx < 170) off += sk * 24 * clamp((170 - bx) / 80, 0, 1); lean = t.read * sk * 8; }
   { // he watches the shooter's body and edges that way, a little late: look one way and shoot the other
