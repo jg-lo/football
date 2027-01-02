@@ -229,7 +229,7 @@ function shiftForm(gd) {
 function startMatch() {
   begin({ a: run.team, b: run.opp[run.round], title: `${LEVELS[run.level]} cup, ${ROUNDS[run.round].toLowerCase()}`, small: '' }, .55, clamp([.28, .52, .66][run.level] + run.round * .08, 0, 1), undefined, rivals([36, 43, 50][run.level] + run.round * 5));
   G.t[0].gkSkill = [.95, .75, .4][run.level];
-  sharpen([.2, .45, .95][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
+  sharpen([.2, .45, 1.05][run.level] + run.round * .05, form() * [.4, .8, 1][run.level]); // Easy stays easy-going
 }
 let M = null; // the match on screen: { a, b, title, small, club }
 function dressAll(a, b) { const kits = [homeKit(a, LIFT < .25), awayKit(b, a)]; for (const p of G.all) p.look = dress(p.look, p.gk ? { ...GK[p.t.i], read: true } : kits[p.t.i]); return kits; }

@@ -217,7 +217,7 @@ function onBall(p, dt) {
       if (s > bs) { bs = s; p.tx = Math.cos(a); p.ty = Math.sin(a); }
     }
   }
-  const sp = RUN * .98 * crowded(p) * (.84 + Math.max(sk, wit) * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
+  const sp = RUN * .98 * crowded(p) * (.84 + sk * .16) * paceOf(p) * (p.spurt > 0 ? 1.2 : 1); if (p.spurt > 0) p.spurt -= dt;
   p.wx = p.tx * sp; p.wy = p.ty * sp;
 }
 function keeper(p, dt) {
@@ -242,7 +242,7 @@ function keeper(p, dt) {
   go(p, t.ownX + t.dir * off, CY + clamp((b.y - CY) * Math.max(u, .22) + lean, -30, 30), 92);
 }
 function think(t, dt) {
-  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = (t.human ? 1 : .84 + Math.max(t.skill, t.wit) * .16) * effort(t);
+  const b = G.ball, own = G.owner, us = own && own.t === t, opp = G.t[1 - t.i].p, spd = (t.human ? 1 : .84 + t.skill * .16) * effort(t);
   const free = t.p.filter(p => !p.gk && p !== t.ctrl && !busy(p));
   let chase = null, m = 1e9;
   // The other side has just kicked it: nobody moves for the ball until they have had time to see the pass,
